@@ -11,14 +11,25 @@
     ticket: { text: "Билет", cls: "badge-ticket" }
   };
 
-  // Persistent user state (synced to Gist / Exportable)
+  const LEVEL_META = {
+    0: { label: "Не оценено", colorCls: "", badge: "⚪ Не начато" },
+    1: { label: "1 — Совсем не знаю", colorCls: "r-red", badge: "🔴 1/5 (Не знаю)" },
+    2: { label: "2 — Плаваю / с ошибками", colorCls: "r-red", badge: "🔴 2/5 (Слабо)" },
+    3: { label: "3 — Средне / повторить", colorCls: "r-yellow", badge: "🟡 3/5 (Средне)" },
+    4: { label: "4 — Хорошо знаю", colorCls: "r-green", badge: "🟢 4/5 (Хорошо)" },
+    5: { label: "5 — Идеально!", colorCls: "r-green", badge: "🟢 5/5 (Отлично)" }
+  };
+
   function defaultState() {
     return {
       updatedAt: 0,
-      statuses: {},        // key: `${subjectId}:${itemId}` -> "known" | "review" | "hard"
+      statuses: {},        // key: `${subjectId}:${itemId}` -> 1 | 2 | 3 | 4 | 5
+      bookmarks: {},       // key: `${subjectId}:${itemId}` -> true
+      reviewedAt: {},      // key: `${subjectId}:${itemId}` -> timestamp ms
       notes: {},           // key: `${subjectId}:${itemId}` -> string
       subjectMeta: {},     // key: subjectId -> { name?, examDate?, note? }
       activity: {},        // key: "YYYY-MM-DD" -> integer actions count
+      dailyGoal: 12,
       history: []          // [{ date, subjectId, score, total, pct, label }]
     };
   }
@@ -27,14 +38,14 @@
   let syncCfg = { profile: "" };
   let serverOnline = false;
   let subjectsCatalog = [];
-  let loadedSubjects = {}; // subjectId -> full subject JSON
+  let loadedSubjects = {};
   let syncTimer = null;
 
   // UI view state
   let currentView = { page: "home", subjectId: null, tab: "ref" };
-  let uiFilters = { search: "", module: "all", type: "all", status: "all", collapsed: false, hideProofs: false };
-  let fcState = { deck: [], idx: 0, revealed: false, hintShown: false, module: "all", type: "all", onlyWeak: false };
-  let quizState = { active: false, finished: false, paused: false, items: [], seconds: 600, timer: null, title: "", preset: "std", hideProofs: false };
+  let uiFilters = { search: "", module: "all", type: "all", status: "all", starredOnly: false, collapsed: false, hideProofs: false, hideCode: false };
+  let fcState = { deck: [], idx: 0, revealed: false, hintShown: false, module: "all", type: "all", filter: "all", smartOrder: true };
+  let quizState = { active: false, finished: false, paused: false, items: [], seconds: 600, timer: null, title: "", preset: "std", hideProofs: false, hideCode: false };
   let editingSubjectId = null;
 
   // ===== HELPERS =====
@@ -66,7 +77,7 @@
     el.textContent = msg;
     el.classList.add("show");
     clearTimeout(el._t);
-    el._t = setTimeout(() => el.classList.remove("show"), 2600);
+    el._t = setTimeout(() => el.classList.remove("show"), 2500);
   }
 
   function sample(arr, n) {
@@ -84,6 +95,34 @@
     return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
   }
 
+  // Migrate legacy string statuses ("hard", "review", "known") -> 1..5 seamlessly
+  function normalizeLevel(val) {
+    if (val === 1 || val === 2 || val === 3 || val === 4 || val === 5) return val;
+    if (val === "1" || val === "2" || val === "3" || val === "4" || val === "5") return Number(val);
+    if (val === "hard") return 1;
+    if (val === "review") return 3;
+    if (val === "known") return 5;
+    return 0;
+  }
+
+  function sanitizeState(raw) {
+    const merged = { ...defaultState(), ...(raw || {}) };
+    const cleanStatuses = {};
+    for (const [k, v] of Object.entries(merged.statuses || {})) {
+      const lvl = normalizeLevel(v);
+      if (lvl >= 1 && lvl <= 5) cleanStatuses[k] = lvl;
+    }
+    merged.statuses = cleanStatuses;
+    merged.bookmarks = merged.bookmarks || {};
+    merged.reviewedAt = merged.reviewedAt || {};
+    merged.notes = merged.notes || {};
+    merged.subjectMeta = merged.subjectMeta || {};
+    merged.activity = merged.activity || {};
+    merged.dailyGoal = Number(merged.dailyGoal) > 0 ? Number(merged.dailyGoal) : 12;
+    merged.history = Array.isArray(merged.history) ? merged.history : [];
+    return merged;
+  }
+
   // ===== PERSISTENCE & SERVER SYNC =====
   function getProfileKey() {
     return (syncCfg.profile || "").trim() || "default";
@@ -92,7 +131,7 @@
   function loadLocal() {
     try {
       const raw = JSON.parse(localStorage.getItem(STATE_KEY) || "null");
-      if (raw && typeof raw === "object") state = { ...defaultState(), ...raw };
+      if (raw && typeof raw === "object") state = sanitizeState(raw);
     } catch {}
     try {
       const s = JSON.parse(localStorage.getItem(SYNC_KEY) || "null");
@@ -116,14 +155,29 @@
   }
 
   function itemKey(subjectId, itemId) { return `${subjectId}:${itemId}`; }
-  function getStatus(subjectId, itemId) { return state.statuses[itemKey(subjectId, itemId)] || "unseen"; }
-  function setStatus(subjectId, itemId, st, toggle = true) {
+  function getLevel(subjectId, itemId) { return normalizeLevel(state.statuses[itemKey(subjectId, itemId)]); }
+
+  function setLevel(subjectId, itemId, lvl, toggle = true) {
     const k = itemKey(subjectId, itemId);
-    if (toggle && state.statuses[k] === st) delete state.statuses[k];
-    else state.statuses[k] = st;
+    const num = normalizeLevel(lvl);
+    if (toggle && state.statuses[k] === num) {
+      delete state.statuses[k];
+    } else if (num >= 1 && num <= 5) {
+      state.statuses[k] = num;
+      state.reviewedAt[k] = Date.now();
+    }
     logActivity(1);
     saveLocal(true);
   }
+
+  function isStarred(subjectId, itemId) { return !!state.bookmarks[itemKey(subjectId, itemId)]; }
+  function toggleStar(subjectId, itemId) {
+    const k = itemKey(subjectId, itemId);
+    if (state.bookmarks[k]) delete state.bookmarks[k];
+    else state.bookmarks[k] = true;
+    saveLocal(true);
+  }
+
   function getNote(subjectId, itemId) { return state.notes[itemKey(subjectId, itemId)] || ""; }
   function setNote(subjectId, itemId, text) {
     const k = itemKey(subjectId, itemId);
@@ -147,7 +201,7 @@
     for (let i = 0; i < 365; i++) {
       const k = todayKey(-i);
       if ((state.activity[k] || 0) > 0) streak++;
-      else if (i === 0) continue; // Allow streak to stay alive if haven't studied yet today
+      else if (i === 0) continue;
       else break;
     }
     return streak;
@@ -156,8 +210,8 @@
   function setSyncIndicator(status, label) {
     const dot = document.getElementById("syncDot");
     const lbl = document.getElementById("syncBtnLabel");
-    dot.className = "sync-dot" + (status ? " " + status : "");
-    if (label) lbl.textContent = label;
+    if (dot) dot.className = "sync-dot" + (status ? " " + status : "");
+    if (lbl && label) lbl.textContent = label;
   }
 
   async function pushServer(silent = false) {
@@ -207,13 +261,13 @@
         return true;
       }
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const remote = await res.json();
+      const remote = sanitizeState(await res.json());
       serverOnline = true;
       const remoteTs = remote.updatedAt || 0;
       const localTs = state.updatedAt || 0;
 
       if (forceAdopt || remoteTs > localTs) {
-        state = { ...defaultState(), ...remote };
+        state = remote;
         localStorage.setItem(STATE_KEY, JSON.stringify(state));
         if (!isUserTyping()) render();
         if (!silent) showToast("☁️ Прогресс обновлён с сервера!");
@@ -250,12 +304,11 @@
       : `⚪ Локальный режим • Профиль: ${prof}`;
   }
 
-  // ===== DATA LOADING =====
+  // ===== DATA LOADING & STATS =====
   async function loadCatalog() {
     const res = await fetch("data/subjects.json");
     if (!res.ok) throw new Error("Не удалось загрузить data/subjects.json");
     subjectsCatalog = await res.json();
-    // Preload all ready subjects in parallel so dashboard stats are accurate
     await Promise.all(subjectsCatalog.map(async sub => {
       if (!sub.dataFile) return;
       try {
@@ -268,34 +321,68 @@
   function getSubjectStats(subjectId) {
     const data = loadedSubjects[subjectId];
     const items = (data && data.items) || [];
-    let known = 0, review = 0, hard = 0, unseen = 0;
+    let green = 0, yellow = 0, red = 0, unseen = 0, sumScore = 0, ratedCount = 0, starred = 0;
+    const byLvl = { 0: 0, 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
     items.forEach(it => {
-      const s = getStatus(subjectId, it.id);
-      if (s === "known") known++;
-      else if (s === "review") review++;
-      else if (s === "hard") hard++;
+      const lvl = getLevel(subjectId, it.id);
+      byLvl[lvl]++;
+      if (lvl >= 4) green++;
+      else if (lvl === 3) yellow++;
+      else if (lvl >= 1) red++;
       else unseen++;
+      if (lvl > 0) { sumScore += lvl; ratedCount++; }
+      if (isStarred(subjectId, it.id)) starred++;
     });
-    return { total: items.length, known, review, hard, unseen };
+    const avg = ratedCount ? (sumScore / ratedCount).toFixed(1) : "—";
+    return { total: items.length, green, yellow, red, unseen, avg, ratedCount, starred, byLvl };
   }
 
-  function renderItemAnswer(item, hideProofs = false) {
+  function renderItemAnswer(item, opts = {}) {
     if (item.answerFormat === "markdown" && item.answerMd) {
       return window.SessionMarkdown.renderMarkdown(item.answerMd, {
         collapsibleProofs: true,
-        hideProofs
+        hideProofs: !!opts.hideProofs,
+        hideCode: !!opts.hideCode
       });
     }
     return item.answerHtml || "";
   }
 
-  // ===== ROUTING & MAIN RENDER =====
+  // ===== URL HASH ROUTING =====
+  function syncHash() {
+    const target = currentView.page === "subject" && currentView.subjectId
+      ? `#${currentView.subjectId}/${currentView.tab}`
+      : "#home";
+    if (location.hash !== target) {
+      history.replaceState(null, "", target);
+    }
+  }
+
+  function applyHashRoute() {
+    const raw = (location.hash || "").replace(/^#/, "");
+    if (!raw || raw === "home") {
+      currentView = { page: "home", subjectId: null, tab: "ref" };
+      document.getElementById("navHomeBtn").style.display = "none";
+      document.getElementById("topbarSubtitle").textContent = "Подготовка к сессии • 1 курс ПИ";
+      return;
+    }
+    const [subId, tab] = raw.split("/");
+    if (loadedSubjects[subId] && (loadedSubjects[subId].items || []).length > 0) {
+      const validTabs = ["ref", "cards", "quiz", "stats", "fixes"];
+      currentView = { page: "subject", subjectId: subId, tab: validTabs.includes(tab) ? tab : "ref" };
+      document.getElementById("navHomeBtn").style.display = "";
+      const sub = subjectsCatalog.find(s => s.id === subId);
+      if (sub) document.getElementById("topbarSubtitle").textContent = getSubjectEffective(sub).name;
+    }
+  }
+
   function goHome() {
     clearInterval(quizState.timer);
     quizState.active = false;
     currentView = { page: "home", subjectId: null, tab: "ref" };
     document.getElementById("navHomeBtn").style.display = "none";
     document.getElementById("topbarSubtitle").textContent = "Подготовка к сессии • 1 курс ПИ";
+    syncHash();
     render();
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -306,11 +393,11 @@
     clearInterval(quizState.timer);
     quizState.active = false;
     currentView = { page: "subject", subjectId, tab };
-    uiFilters = { search: "", module: "all", type: "all", status: "all", collapsed: false, hideProofs: false };
-    fcState = { deck: [], idx: 0, revealed: false, hintShown: false, module: "all", type: "all", onlyWeak: false };
+    uiFilters = { search: "", module: "all", type: "all", status: "all", starredOnly: false, collapsed: false, hideProofs: false, hideCode: false };
+    fcState = { deck: [], idx: 0, revealed: false, hintShown: false, module: "all", type: "all", filter: "all", smartOrder: true };
     document.getElementById("navHomeBtn").style.display = "";
-    const eff = getSubjectEffective(sub);
-    document.getElementById("topbarSubtitle").textContent = eff.name;
+    document.getElementById("topbarSubtitle").textContent = getSubjectEffective(sub).name;
+    syncHash();
     render();
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -328,24 +415,34 @@
 
   // ===== HOME / DASHBOARD VIEW =====
   function buildHomeHtml() {
-    let totalAll = 0, knownAll = 0, reviewAll = 0, hardAll = 0;
+    let totalAll = 0, greenAll = 0, yellowAll = 0, redAll = 0, sumAll = 0, ratedAll = 0, starAll = 0;
     subjectsCatalog.forEach(s => {
       const st = getSubjectStats(s.id);
       totalAll += st.total;
-      knownAll += st.known;
-      reviewAll += st.review;
-      hardAll += st.hard;
+      greenAll += st.green;
+      yellowAll += st.yellow;
+      redAll += st.red;
+      starAll += st.starred;
+      const data = loadedSubjects[s.id];
+      if (data && data.items) {
+        data.items.forEach(it => {
+          const l = getLevel(s.id, it.id);
+          if (l > 0) { sumAll += l; ratedAll++; }
+        });
+      }
     });
-    const pctAll = totalAll ? Math.round((knownAll / totalAll) * 100) : 0;
+    const pctAll = totalAll ? Math.round((greenAll / totalAll) * 100) : 0;
+    const avgAll = ratedAll ? (sumAll / ratedAll).toFixed(1) : "—";
     const streak = calcStreak();
     const todayActs = state.activity[todayKey(0)] || 0;
+    const goal = state.dailyGoal || 12;
+    const goalPct = Math.min(100, Math.round((todayActs / goal) * 100));
 
-    // 21-day heatmap
     const hmCells = [];
     for (let i = 20; i >= 0; i--) {
       const k = todayKey(-i);
       const val = state.activity[k] || 0;
-      const lvl = val >= 10 ? "l3" : val >= 4 ? "l2" : val >= 1 ? "l1" : "";
+      const lvl = val >= 12 ? "l3" : val >= 5 ? "l2" : val >= 1 ? "l1" : "";
       hmCells.push(`<div class="hm-cell ${lvl} ${i === 0 ? "today" : ""}" title="${k}: ${val} действий"></div>`);
     }
 
@@ -354,27 +451,27 @@
       const data = loadedSubjects[sub.id];
       const st = getSubjectStats(sub.id);
       const isReady = data && st.total > 0;
-      const pct = st.total ? Math.round((st.known / st.total) * 100) : 0;
-      const pKnown = st.total ? (st.known / st.total) * 100 : 0;
-      const pRev = st.total ? (st.review / st.total) * 100 : 0;
-      const pHard = st.total ? (st.hard / st.total) * 100 : 0;
+      const pct = st.total ? Math.round((st.green / st.total) * 100) : 0;
+      const pGreen = st.total ? (st.green / st.total) * 100 : 0;
+      const pYellow = st.total ? (st.yellow / st.total) * 100 : 0;
+      const pRed = st.total ? (st.red / st.total) * 100 : 0;
 
       const dLeft = daysUntil(sub.examDate);
       let paceHtml = "";
       if (isReady) {
-        const rem = st.total - st.known;
+        const rem = st.total - st.green;
         if (rem === 0) {
-          paceHtml = `🎉 <strong>Все ${st.total} вопросов выучены!</strong> Поддерживай форму в симуляторе.`;
+          paceHtml = `🎉 <strong>Все ${st.total} тем на 4–5!</strong> Средний балл: <strong>${st.avg}/5</strong>.`;
         } else if (dLeft !== null && dLeft > 2) {
           const perDay = Math.ceil(rem / (dLeft - 2));
-          paceHtml = `⏳ До экзамена <strong>${dLeft} дн.</strong> • Осталось ${rem} → темп: <strong>~${perDay} / день</strong>`;
+          paceHtml = `⏳ До экзамена <strong>${dLeft} дн.</strong> • До оценки 4–5 осталось ${rem} → <strong>~${perDay} / день</strong>`;
         } else if (dLeft !== null && dLeft >= 0) {
-          paceHtml = `🔥 До экзамена <strong>${dLeft} дн.</strong> • Осталось добить ${rem} шт.`;
+          paceHtml = `🔥 До экзамена <strong>${dLeft} дн.</strong> • Осталось подтянуть ${rem} шт.`;
         } else {
-          paceHtml = `📅 Укажи дату экзамена (✏️), чтобы рассчитать темп подготовки.`;
+          paceHtml = `📅 Нажми ✏️, чтобы задать дату экзамена и увидеть темп.`;
         }
       } else {
-        paceHtml = `📂 Пришли готовые билеты/конспекты — и предмет появится здесь за 2 минуты!`;
+        paceHtml = `📂 Пришли готовые билеты/конспекты — добавим этот предмет за пару минут!`;
       }
 
       return `
@@ -394,14 +491,14 @@
 
             ${isReady ? `
               <div style="margin-top:14px;">
-                <div class="progress-stacked">
-                  <div class="ps-known" style="width:${pKnown}%"></div>
-                  <div class="ps-review" style="width:${pRev}%"></div>
-                  <div class="ps-hard" style="width:${pHard}%"></div>
+                <div class="progress-stacked" title="Зелёный: 4–5 | Жёлтый: 3 | Красный: 1–2">
+                  <div class="ps-green" style="width:${pGreen}%"></div>
+                  <div class="ps-yellow" style="width:${pYellow}%"></div>
+                  <div class="ps-red" style="width:${pRed}%"></div>
                 </div>
                 <div class="sub-meta-row">
-                  <span><strong>${pct}%</strong> готово (${st.known} из ${st.total})</span>
-                  <span>🟡 ${st.review} &nbsp; 🔴 ${st.hard}</span>
+                  <span>🟢 4–5: <strong>${st.green}/${st.total}</strong> (${pct}%)</span>
+                  <span>🟡 3: ${st.yellow} &nbsp; 🔴 1–2: ${st.red} &nbsp; Ср: <strong>${st.avg}</strong></span>
                 </div>
               </div>
             ` : `
@@ -416,7 +513,7 @@
             <div class="btn-row" style="margin-top:12px;">
               ${isReady ? `
                 <button class="btn btn-primary" style="flex:1;" data-open-sub="${sub.id}" data-tab="ref">📚 Учить</button>
-                <button class="btn" data-open-sub="${sub.id}" data-tab="cards" title="Карточки">🃏</button>
+                <button class="btn" data-open-sub="${sub.id}" data-tab="cards" title="Умные карточки">🃏</button>
                 <button class="btn" data-open-sub="${sub.id}" data-tab="quiz" title="Пробный билет">⏱️</button>
               ` : `
                 <button class="btn" style="flex:1;" data-edit-sub="${sub.id}">⚙️ Задать название и дату</button>
@@ -430,18 +527,23 @@
     return `
       <section class="hero-grid">
         <div class="hero-card">
-          <h2>🎯 Общий прогресс к сессии</h2>
-          <p class="muted-sm">Единый тренажёр по всем предметам: билеты, определения, доказательства под спойлером и симулятор экзамена.</p>
+          <h2>🎯 Готовность к сессии (шкала 1–5)</h2>
+          <p class="muted-sm">🟢 <strong>4–5</strong> — выучено уверенно • 🟡 <strong>3</strong> — средне • 🔴 <strong>1–2</strong> — нужно подтянуть.</p>
           <div class="progress-stacked" style="height:12px;">
-            <div class="ps-known" style="width:${totalAll ? (knownAll/totalAll)*100 : 0}%"></div>
-            <div class="ps-review" style="width:${totalAll ? (reviewAll/totalAll)*100 : 0}%"></div>
-            <div class="ps-hard" style="width:${totalAll ? (hardAll/totalAll)*100 : 0}%"></div>
+            <div class="ps-green" style="width:${totalAll ? (greenAll/totalAll)*100 : 0}%"></div>
+            <div class="ps-yellow" style="width:${totalAll ? (yellowAll/totalAll)*100 : 0}%"></div>
+            <div class="ps-red" style="width:${totalAll ? (redAll/totalAll)*100 : 0}%"></div>
           </div>
           <div class="hero-stats">
-            <div class="mini-stat"><div class="lbl">Готовность</div><div class="val" style="color:var(--green)">${pctAll}%</div></div>
-            <div class="mini-stat"><div class="lbl">Выучено</div><div class="val">${knownAll}/${totalAll}</div></div>
-            <div class="mini-stat"><div class="lbl">На повторе</div><div class="val" style="color:var(--amber)">${reviewAll + hardAll}</div></div>
+            <div class="mini-stat"><div class="lbl">На 4–5 (Зелёные)</div><div class="val" style="color:var(--green)">${greenAll}/${totalAll} <span style="font-size:13px;">(${pctAll}%)</span></div></div>
+            <div class="mini-stat"><div class="lbl">Средний балл</div><div class="val">${avgAll} <span style="font-size:13px;color:var(--muted);">/ 5</span></div></div>
+            <div class="mini-stat"><div class="lbl">Слабые (1–3)</div><div class="val" style="color:var(--amber)">${redAll + yellowAll}</div></div>
             <div class="mini-stat"><div class="lbl">Серия дней</div><div class="val" style="color:var(--accent)">🔥 ${streak}</div></div>
+          </div>
+          <div class="goal-row">
+            <span>🎯 Цель дня: <strong>${todayActs} / ${goal}</strong> оценок</span>
+            <div class="goal-track"><div class="goal-fill" style="width:${goalPct}%"></div></div>
+            <button class="btn btn-sm" id="changeGoalBtn" title="Изменить дневную цель">⚙️</button>
           </div>
         </div>
 
@@ -449,7 +551,7 @@
           <div>
             <div style="display:flex;justify-content:space-between;align-items:center;">
               <h3 style="margin:0;font-size:16px;">📅 Активность за 3 недели</h3>
-              <span class="badge badge-def">Сегодня: ${todayActs}</span>
+              <span class="badge badge-def">⭐ В избранном: ${starAll}</span>
             </div>
             <div class="heatmap-wrap">
               <div class="heatmap-grid">${hmCells.join("")}</div>
@@ -460,15 +562,15 @@
             </div>
           </div>
           <div class="btn-row" style="margin-top:14px;">
-            <button class="btn btn-amber btn-sm" id="quickDrillWeakBtn">🔥 Повторить слабые места</button>
-            <button class="btn btn-sm" id="heroSyncBtn">☁️ Облако / Бэкап</button>
+            <button class="btn btn-amber btn-sm" id="quickDrillWeakBtn">🔥 Подтянуть слабые (1–3)</button>
+            <button class="btn btn-sm" id="heroSyncBtn">☁️ Синхронизация</button>
           </div>
         </div>
       </section>
 
       <div class="section-head">
         <h3>Мои предметы на сессию (${subjectsCatalog.length})</h3>
-        <span class="muted-xs" style="margin:0;">Нажми ✏️ на карточке, чтобы указать дату экзамена</span>
+        <span class="muted-xs" style="margin:0;">Всего загружено вопросов и билетов: <strong>${totalAll}</strong></span>
       </div>
       <section class="subjects-grid">${cardsHtml}</section>
     `;
@@ -482,19 +584,37 @@
       btn.addEventListener("click", () => openSubjectEditModal(btn.dataset.editSub));
     });
     document.getElementById("heroSyncBtn").addEventListener("click", openSyncModal);
+    document.getElementById("changeGoalBtn").addEventListener("click", () => {
+      const next = prompt("Сколько вопросов/билетов хочешь проходить или повторять в день?", String(state.dailyGoal || 12));
+      if (!next) return;
+      const n = parseInt(next, 10);
+      if (n > 0 && n <= 500) {
+        state.dailyGoal = n;
+        saveLocal(true);
+        render();
+      }
+    });
     document.getElementById("quickDrillWeakBtn").addEventListener("click", () => {
-      // Find first ready subject with unlearned items
+      // Pick the subject with the most red/yellow/unseen items
+      let bestSub = null, bestNeed = 0;
       for (const s of subjectsCatalog) {
         const st = getSubjectStats(s.id);
-        if (st.total > 0 && st.known < st.total) {
-          openSubject(s.id, "cards");
-          fcState.onlyWeak = true;
-          render();
-          showToast(`Запущены невыученные вопросы: ${getSubjectEffective(s).name}`);
-          return;
+        const need = st.red * 3 + st.yellow * 2 + (st.total - st.green);
+        if (st.total > 0 && st.green < st.total && need > bestNeed) {
+          bestNeed = need;
+          bestSub = s;
         }
       }
-      showToast("🎉 Все доступные вопросы уже выучены!");
+      if (bestSub) {
+        openSubject(bestSub.id, "cards");
+        fcState.filter = "weak";
+        fcState.smartOrder = true;
+        fcState.deck = [];
+        render();
+        showToast(`Умная тренировка: ${getSubjectEffective(bestSub).name}`);
+      } else {
+        showToast("🎉 По всем предметам уже стоят оценки 4–5!");
+      }
     });
   }
 
@@ -504,7 +624,7 @@
     const sub = getSubjectEffective(rawSub);
     const data = loadedSubjects[sub.id];
     const st = getSubjectStats(sub.id);
-    const pct = st.total ? Math.round((st.known / st.total) * 100) : 0;
+    const pct = st.total ? Math.round((st.green / st.total) * 100) : 0;
     const hasFixes = Array.isArray(data.fixes) && data.fixes.length > 0;
     const dLeft = daysUntil(sub.examDate);
 
@@ -521,8 +641,8 @@
           <div class="sub-icon" style="background:${sub.colorSoft};color:${sub.color};width:48px;height:48px;font-size:23px;">${sub.icon}</div>
           <div>
             <h2>${escapeHtml(sub.name)}</h2>
-            <div class="muted-xs" style="margin:2px 0 0;">
-              ${st.known} из ${st.total} выучено (${pct}%) • 🟡 ${st.review} повторить • 🔴 ${st.hard} сложно
+            <div class="muted-xs" style="margin:3px 0 0;">
+              🟢 4–5: <strong>${st.green}/${st.total}</strong> (${pct}%) • 🟡 3: ${st.yellow} • 🔴 1–2: ${st.red} • Ср. балл: <strong>${st.avg}/5</strong>
               ${dLeft !== null ? ` • ⏳ до экзамена ${dLeft} дн.` : ""}
             </div>
           </div>
@@ -544,14 +664,40 @@
     `;
   }
 
+  function renderRatingButtons(subId, itemId) {
+    const lvl = getLevel(subId, itemId);
+    const starred = isStarred(subId, itemId);
+    return `
+      <div class="rating-group" onclick="event.stopPropagation()">
+        <button type="button" class="star-btn ${starred ? 'starred' : ''}" data-star-id="${itemId}" title="В избранное (повторить перед экзаменом)">${starred ? "★" : "☆"}</button>
+        ${[1, 2, 3, 4, 5].map(n => {
+          const meta = LEVEL_META[n];
+          const activeCls = lvl === n ? `active-${n}` : "";
+          return `<button type="button" class="lvl-btn ${meta.colorCls} ${activeCls}" data-rate-id="${itemId}" data-rate-lvl="${n}" title="${meta.label}">${n}</button>`;
+        }).join("")}
+      </div>
+    `;
+  }
+
   // --- TAB: REFERENCE ---
+  function matchesStatusFilter(lvl, filter) {
+    if (filter === "all") return true;
+    if (filter === "unseen") return lvl === 0;
+    if (filter === "red") return lvl === 1 || lvl === 2;
+    if (filter === "yellow") return lvl === 3;
+    if (filter === "green") return lvl === 4 || lvl === 5;
+    if (/^[1-5]$/.test(filter)) return lvl === Number(filter);
+    return true;
+  }
+
   function getFilteredItems(sub, data) {
     const q = uiFilters.search.trim().toLowerCase();
     return data.items.filter(it => {
       if (uiFilters.module !== "all" && String(it.module) !== uiFilters.module) return false;
       if (uiFilters.type !== "all" && it.type !== uiFilters.type) return false;
-      const s = getStatus(sub.id, it.id);
-      if (uiFilters.status !== "all" && s !== uiFilters.status) return false;
+      if (uiFilters.starredOnly && !isStarred(sub.id, it.id)) return false;
+      const lvl = getLevel(sub.id, it.id);
+      if (!matchesStatusFilter(lvl, uiFilters.status)) return false;
       if (q) {
         const hay = `${it.title} ${it.prompt || ""} ${it.hints || ""} ${it.answerMd || ""} ${it.answerHtml || ""}`.toLowerCase();
         if (!hay.includes(q)) return false;
@@ -563,16 +709,17 @@
   function buildRefTabHtml(sub, data) {
     const typesPresent = [...new Set(data.items.map(x => x.type))];
     const hasProofs = data.items.some(x => x.hasProofs);
+    const hasCode = data.items.some(x => x.hasCode);
     const filtered = getFilteredItems(sub, data);
 
     const cardsHtml = filtered.length ? filtered.map(it => {
-      const s = getStatus(sub.id, it.id);
+      const lvl = getLevel(sub.id, it.id);
       const tl = TYPE_LABELS[it.type] || { text: it.type, cls: "badge-page" };
       const modObj = (data.modules || []).find(m => m.id === it.module);
       const userNote = getNote(sub.id, it.id);
 
       return `
-        <article class="card" data-status="${s}">
+        <article class="card" data-level="${lvl}">
           <div class="card-head" data-toggle-body="${it.id}">
             <div class="card-title-wrap">
               <div class="card-meta">
@@ -583,18 +730,14 @@
               </div>
               <h3 class="card-title">${escapeHtml(it.title)}</h3>
             </div>
-            <div class="status-pills" onclick="event.stopPropagation()">
-              <button class="pill ${s==='hard'?'active-hard':''}" data-mark-id="${it.id}" data-mark-st="hard">Не знаю</button>
-              <button class="pill ${s==='review'?'active-review':''}" data-mark-id="${it.id}" data-mark-st="review">Повторить</button>
-              <button class="pill ${s==='known'?'active-known':''}" data-mark-id="${it.id}" data-mark-st="known">Выучено ✓</button>
-            </div>
+            ${renderRatingButtons(sub.id, it.id)}
           </div>
           <div class="card-body ${uiFilters.collapsed ? 'collapsed' : ''}" id="body-${it.id}">
-            ${renderItemAnswer(it, uiFilters.hideProofs)}
+            ${renderItemAnswer(it, { hideProofs: uiFilters.hideProofs, hideCode: uiFilters.hideCode })}
             ${it.examNote ? `<div class="note-box">${it.examNote}</div>` : ""}
             ${it.criteria && it.criteria.length ? `
               <div class="criteria-box">
-                <div class="criteria-title">Чек-лист самопроверки (что важно не забыть):</div>
+                <div class="criteria-title">Чек-лист самопроверки:</div>
                 <ul>${it.criteria.map(c => `<li>${escapeHtml(c)}</li>`).join("")}</ul>
               </div>
             ` : ""}
@@ -608,7 +751,7 @@
 
     return `
       <div class="controls">
-        <input type="text" class="text-input search-input" id="refSearch" value="${escapeHtml(uiFilters.search)}" placeholder="Поиск по формулировкам, теоремам, словам...">
+        <input type="text" class="text-input search-input" id="refSearch" value="${escapeHtml(uiFilters.search)}" placeholder="Поиск по темам, формулам, коду, ключевым словам...">
         <select class="filter-select" id="refModule">
           <option value="all">Все темы</option>
           ${(data.modules || []).map(m => `<option value="${m.id}" ${String(uiFilters.module)===String(m.id)?'selected':''}>${escapeHtml(m.name)}</option>`).join("")}
@@ -620,15 +763,28 @@
           </select>
         ` : ""}
         <select class="filter-select" id="refStatus">
-          <option value="all" ${uiFilters.status==='all'?'selected':''}>Любой статус</option>
-          <option value="unseen" ${uiFilters.status==='unseen'?'selected':''}>Не начато</option>
-          <option value="hard" ${uiFilters.status==='hard'?'selected':''}>Не знаю</option>
-          <option value="review" ${uiFilters.status==='review'?'selected':''}>Повторить</option>
-          <option value="known" ${uiFilters.status==='known'?'selected':''}>Выучено</option>
+          <option value="all" ${uiFilters.status==='all'?'selected':''}>Любая оценка (1–5)</option>
+          <option value="unseen" ${uiFilters.status==='unseen'?'selected':''}>⚪ Не начато</option>
+          <option value="red" ${uiFilters.status==='red'?'selected':''}>🔴 Красные (1–2)</option>
+          <option value="yellow" ${uiFilters.status==='yellow'?'selected':''}>🟡 Жёлтые (3)</option>
+          <option value="green" ${uiFilters.status==='green'?'selected':''}>🟢 Зелёные (4–5)</option>
+          <option value="1" ${uiFilters.status==='1'?'selected':''}>Оценка 1</option>
+          <option value="2" ${uiFilters.status==='2'?'selected':''}>Оценка 2</option>
+          <option value="3" ${uiFilters.status==='3'?'selected':''}>Оценка 3</option>
+          <option value="4" ${uiFilters.status==='4'?'selected':''}>Оценка 4</option>
+          <option value="5" ${uiFilters.status==='5'?'selected':''}>Оценка 5</option>
         </select>
+        <label class="toggle-chip">
+          <input type="checkbox" id="starredOnlyCb" ${uiFilters.starredOnly?'checked':''}> ⭐ Избранное
+        </label>
         ${hasProofs ? `
-          <label style="font-size:13px;display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:600;">
-            <input type="checkbox" id="hideProofsCb" ${uiFilters.hideProofs?'checked':''}> Скрыть доказательства
+          <label class="toggle-chip">
+            <input type="checkbox" id="hideProofsCb" ${uiFilters.hideProofs?'checked':''}> 👁️ Скрыть док-ва
+          </label>
+        ` : ""}
+        ${hasCode ? `
+          <label class="toggle-chip">
+            <input type="checkbox" id="hideCodeCb" ${uiFilters.hideCode?'checked':''}> 💻 Скрыть код
           </label>
         ` : ""}
         <button class="btn btn-sm" id="toggleAllBtn">${uiFilters.collapsed ? "Развернуть всё" : "Свернуть всё"}</button>
@@ -637,20 +793,39 @@
     `;
   }
 
-  // --- TAB: FLASHCARDS ---
+  // --- TAB: FLASHCARDS (with Smart Spaced Priority!) ---
+  function cardPriorityWeight(subId, itemId) {
+    // Lower score = shown earlier in smart order: 1 -> 2 -> 0 (unseen) -> 3 -> 4 -> 5
+    const lvl = getLevel(subId, itemId);
+    const orderMap = { 1: 0, 2: 1, 0: 2, 3: 3, 4: 4, 5: 5 };
+    const starBonus = isStarred(subId, itemId) ? -0.4 : 0;
+    const revTs = state.reviewedAt[itemKey(subId, itemId)] || 0;
+    // Older reviewed items come before recently reviewed items within same level
+    return (orderMap[lvl] + starBonus) * 1e13 + revTs;
+  }
+
   function rebuildDeck(sub, data, shuffle = false) {
-    fcState.deck = data.items.filter(it => {
+    let list = data.items.filter(it => {
       if (fcState.module !== "all" && String(it.module) !== fcState.module) return false;
       if (fcState.type !== "all" && it.type !== fcState.type) return false;
-      if (fcState.onlyWeak && getStatus(sub.id, it.id) === "known") return false;
+      const lvl = getLevel(sub.id, it.id);
+      if (fcState.filter === "weak" && lvl >= 4) return false;
+      if (fcState.filter === "red" && lvl !== 1 && lvl !== 2) return false;
+      if (fcState.filter === "yellow" && lvl !== 3) return false;
+      if (fcState.filter === "starred" && !isStarred(sub.id, it.id)) return false;
       return true;
     });
+
     if (shuffle) {
-      for (let i = fcState.deck.length - 1; i > 0; i--) {
+      for (let i = list.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
-        [fcState.deck[i], fcState.deck[j]] = [fcState.deck[j], fcState.deck[i]];
+        [list[i], list[j]] = [list[j], list[i]];
       }
+    } else if (fcState.smartOrder) {
+      list.sort((a, b) => cardPriorityWeight(sub.id, a.id) - cardPriorityWeight(sub.id, b.id));
     }
+
+    fcState.deck = list;
     if (fcState.idx >= fcState.deck.length) fcState.idx = 0;
   }
 
@@ -662,34 +837,34 @@
     let stageHtml = "";
     if (!it) {
       stageHtml = `<div style="text-align:center;margin:auto;padding:30px 10px;">
-        <h3>🎉 Все карточки по этим фильтрам выучены!</h3>
-        <p class="muted-sm">Сними галочку «Только невыученные» или выбери другую тему.</p>
+        <h3>🎉 В этой выборке не осталось карточек!</h3>
+        <p class="muted-sm">Переключи фильтр на «Все карточки» или выбери другую тему.</p>
       </div>`;
     } else {
       const tl = TYPE_LABELS[it.type] || { text: it.type, cls: "badge-page" };
-      const st = getStatus(sub.id, it.id);
+      const lvl = getLevel(sub.id, it.id);
+      const starred = isStarred(sub.id, it.id);
       stageHtml = `
         <div>
           <div class="card-meta" style="justify-content:space-between;">
-            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
               <span class="badge ${tl.cls}">${tl.text}</span>
               ${it.badge ? `<span class="badge badge-page">${escapeHtml(it.badge)}</span>` : ""}
+              <button type="button" class="star-btn ${starred?'starred':''}" id="fcStarBtn" title="В избранное">${starred ? "★" : "☆"}</button>
             </div>
-            <span class="muted-xs" style="margin:0;font-weight:700;">
-              ${st==='known'?'✅ Выучено':st==='review'?'🟡 Повторить':st==='hard'?'🔴 Не знаю':'⚪ Не начато'}
-            </span>
+            <span class="muted-xs" style="margin:0;font-weight:700;">${LEVEL_META[lvl].badge}</span>
           </div>
           <div class="fc-prompt">${escapeHtml(it.prompt || it.title)}</div>
           ${it.hints ? `
             <div style="margin-top:8px;">
-              <button class="btn btn-sm" id="fcHintBtn">💡 Подсказка (план / ключевые слова)</button>
+              <button class="btn btn-sm" id="fcHintBtn">💡 Подсказка (план ответа)</button>
             </div>
             <div class="fc-hints ${fcState.hintShown?'show':''}" id="fcHintBox">
               <strong>Опорный план:</strong> ${escapeHtml(it.hints)}
             </div>
           ` : ""}
           <div class="fc-answer ${fcState.revealed?'show':''}">
-            ${renderItemAnswer(it, false)}
+            ${renderItemAnswer(it, { hideProofs: false, hideCode: false })}
             ${it.examNote ? `<div class="note-box">${it.examNote}</div>` : ""}
             ${it.criteria && it.criteria.length ? `
               <div class="criteria-box">
@@ -707,10 +882,12 @@
           ${!fcState.revealed ? `
             <button class="btn btn-primary" id="fcRevealBtn">Показать ответ <span class="kbd">Space</span></button>
           ` : `
-            <div class="btn-row">
-              <button class="btn btn-red" data-fc-rate="hard">Не помню <span class="kbd">1</span></button>
-              <button class="btn btn-amber" data-fc-rate="review">Повторить <span class="kbd">2</span></button>
-              <button class="btn btn-green" data-fc-rate="known">Знаю идеально <span class="kbd">3</span></button>
+            <div class="fc-rate-row">
+              <button class="lvl-btn fc-rate-btn r-red" data-fc-rate="1" title="Совсем не знаю">1 • Не знаю</button>
+              <button class="lvl-btn fc-rate-btn r-red" data-fc-rate="2" title="Плаваю / с ошибками">2 • Слабо</button>
+              <button class="lvl-btn fc-rate-btn r-yellow" data-fc-rate="3" title="Средне / повторить">3 • Средне</button>
+              <button class="lvl-btn fc-rate-btn r-green" data-fc-rate="4" title="Хорошо знаю">4 • Хорошо</button>
+              <button class="lvl-btn fc-rate-btn r-green" data-fc-rate="5" title="Идеально!">5 • Отлично</button>
             </div>
           `}
         </div>
@@ -731,8 +908,15 @@
                 ${typesPresent.map(t => `<option value="${t}" ${fcState.type===t?'selected':''}>${(TYPE_LABELS[t]||{}).text || t}</option>`).join("")}
               </select>
             ` : ""}
-            <label style="font-size:13px;display:flex;align-items:center;gap:6px;cursor:pointer;">
-              <input type="checkbox" id="fcOnlyWeak" ${fcState.onlyWeak?'checked':''}> Только невыученные
+            <select class="filter-select" id="fcFilter">
+              <option value="all" ${fcState.filter==='all'?'selected':''}>Все карточки</option>
+              <option value="weak" ${fcState.filter==='weak'?'selected':''}>Невыученные (&lt; 4)</option>
+              <option value="red" ${fcState.filter==='red'?'selected':''}>🔴 Только красные (1–2)</option>
+              <option value="yellow" ${fcState.filter==='yellow'?'selected':''}>🟡 Только жёлтые (3)</option>
+              <option value="starred" ${fcState.filter==='starred'?'selected':''}>⭐ Избранное</option>
+            </select>
+            <label class="toggle-chip" title="Ставит вперёд оценки 1–2, новые и давно не повторённые">
+              <input type="checkbox" id="fcSmartCb" ${fcState.smartOrder?'checked':''}> 🧠 Умный порядок
             </label>
           </div>
           <div class="btn-row">
@@ -750,9 +934,9 @@
     if (data.mode === "tickets") {
       return [
         { id: "t1", label: "Экзаменационный билет (1 билет) — 20 мин", minutes: 20 },
-        { id: "t2", label: "Двойной прогон (2 билета) — 30 мин", minutes: 30 },
-        { id: "t3", label: "Блиц-обзор (3 билета, доказательства свёрнуты) — 15 мин", minutes: 15 },
-        { id: "weak", label: "Слабые / невыученные билеты (2 шт.) — 25 мин", minutes: 25 }
+        { id: "t2", label: "Двойной билет (2 билета) — 30 мин", minutes: 30 },
+        { id: "t3", label: "Блиц-обзор (3 билета, док-ва и код свёрнуты) — 15 мин", minutes: 15 },
+        { id: "weak", label: "Слабые билеты (оценка < 4, 2 шт.) — 25 мин", minutes: 25 }
       ];
     }
     return [
@@ -760,7 +944,7 @@
       { id: "ext", label: "Расширенный (3 определения + 3 теоремы) — 15 мин", minutes: 15 },
       { id: "defs", label: "Только определения (4 шт.) — 8 мин", minutes: 8 },
       { id: "thms", label: "Только теоремы и утверждения (4 шт.) — 10 мин", minutes: 10 },
-      { id: "weak", label: "Из моих слабых мест (до 4 вопросов) — 10 мин", minutes: 10 }
+      { id: "weak", label: "Из слабых мест (оценка < 4, до 4 вопр.) — 10 мин", minutes: 10 }
     ];
   }
 
@@ -771,8 +955,8 @@
         <div class="quiz-setup">
           <h3 style="margin-top:0;">⏱️ Симулятор экзамена / письменного опроса</h3>
           <p class="muted-sm">
-            Тяни случайный билет, запускай таймер и пиши ответ на бумаге или в черновике ниже.
-            В конце проверяй себя по критериям — результат автоматически сохранится в статистику!
+            Тяни случайный билет, запускай таймер и пиши ответ на бумаге или в черновике.
+            В конце отметь выполненные пункты — сайт сам выставит оценку 1–5 по каждому вопросу!
           </p>
           <div class="field-group" style="max-width:480px;">
             <label for="quizPreset">Формат билета</label>
@@ -822,16 +1006,16 @@
               </div>
               <h3 style="margin:6px 0;">${escapeHtml(it.prompt || it.title)}</h3>
               ${!quizState.finished ? `
-                <textarea class="quiz-textarea" id="qta-${idx}" placeholder="Пиши ответ здесь или на листке бумаги от руки...">${escapeHtml(it._draft || "")}</textarea>
+                <textarea class="quiz-textarea" id="qta-${idx}" placeholder="Пиши ответ/код здесь или на листке бумаги от руки...">${escapeHtml(it._draft || "")}</textarea>
               ` : `
                 ${it._draft ? `<div style="margin:8px 0;padding:10px 12px;border-radius:9px;background:var(--surface-2);font-size:13.5px;"><strong>Твой черновик:</strong><br>${escapeHtml(it._draft).replace(/\n/g,"<br>")}</div>` : ""}
                 <div style="margin-top:12px;padding-top:12px;border-top:2px dashed var(--border);">
                   <div style="font-size:12px;font-weight:800;color:var(--green);text-transform:uppercase;margin-bottom:6px;">Эталонный ответ:</div>
-                  ${renderItemAnswer(it, quizState.hideProofs)}
+                  ${renderItemAnswer(it, { hideProofs: quizState.hideProofs, hideCode: quizState.hideCode })}
                   ${it.examNote ? `<div class="note-box">${it.examNote}</div>` : ""}
                   <div style="margin-top:12px;">
                     <div class="criteria-title">Отметь выполненные критерии:</div>
-                    ${(it.criteria || ["Полностью воспроизвёл формулировки и доказательства"]).map((c, ci) => `
+                    ${(it.criteria || ["Полностью воспроизвёл формулировки, доказательства и код"]).map((c, ci) => `
                       <label class="rubric-check">
                         <input type="checkbox" class="rubric-cb" data-q="${idx}" data-c="${ci}">
                         <span>${escapeHtml(c)}</span>
@@ -849,27 +1033,39 @@
 
   // --- TAB: STATS ---
   function buildStatsTabHtml(sub, data) {
+    const st = getSubjectStats(sub.id);
     const modRows = (data.modules || []).map(m => {
       const mItems = data.items.filter(x => x.module === m.id);
       const tot = mItems.length;
-      const kn = mItems.filter(x => getStatus(sub.id, x.id) === "known").length;
-      const rev = mItems.filter(x => getStatus(sub.id, x.id) === "review").length;
-      const hrd = mItems.filter(x => getStatus(sub.id, x.id) === "hard").length;
-      const pct = tot ? Math.round((kn / tot) * 100) : 0;
+      const gr = mItems.filter(x => getLevel(sub.id, x.id) >= 4).length;
+      const yl = mItems.filter(x => getLevel(sub.id, x.id) === 3).length;
+      const rd = mItems.filter(x => { const l = getLevel(sub.id, x.id); return l === 1 || l === 2; }).length;
+      const pct = tot ? Math.round((gr / tot) * 100) : 0;
       return `
         <div class="mod-bar-row">
           <div class="mod-bar-head">
             <span>${escapeHtml(m.name)}</span>
-            <span>${kn}/${tot} (${pct}%)</span>
+            <span>🟢 ${gr}/${tot} (${pct}%)</span>
           </div>
           <div class="progress-stacked">
-            <div class="ps-known" style="width:${tot ? (kn/tot)*100 : 0}%"></div>
-            <div class="ps-review" style="width:${tot ? (rev/tot)*100 : 0}%"></div>
-            <div class="ps-hard" style="width:${tot ? (hrd/tot)*100 : 0}%"></div>
+            <div class="ps-green" style="width:${tot ? (gr/tot)*100 : 0}%"></div>
+            <div class="ps-yellow" style="width:${tot ? (yl/tot)*100 : 0}%"></div>
+            <div class="ps-red" style="width:${tot ? (rd/tot)*100 : 0}%"></div>
           </div>
         </div>
       `;
     }).join("");
+
+    const distHtml = `
+      <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-top:14px;text-align:center;font-size:12px;">
+        <div class="mini-stat" style="padding:7px;"><div class="lbl">⚪ Нет</div><div style="font-weight:800;font-size:16px;">${st.byLvl[0]}</div></div>
+        <div class="mini-stat" style="padding:7px;"><div class="lbl" style="color:var(--red)">🔴 1</div><div style="font-weight:800;font-size:16px;">${st.byLvl[1]}</div></div>
+        <div class="mini-stat" style="padding:7px;"><div class="lbl" style="color:var(--red)">🔴 2</div><div style="font-weight:800;font-size:16px;">${st.byLvl[2]}</div></div>
+        <div class="mini-stat" style="padding:7px;"><div class="lbl" style="color:var(--amber)">🟡 3</div><div style="font-weight:800;font-size:16px;">${st.byLvl[3]}</div></div>
+        <div class="mini-stat" style="padding:7px;"><div class="lbl" style="color:var(--green)">🟢 4</div><div style="font-weight:800;font-size:16px;">${st.byLvl[4]}</div></div>
+        <div class="mini-stat" style="padding:7px;"><div class="lbl" style="color:var(--green)">🟢 5</div><div style="font-weight:800;font-size:16px;">${st.byLvl[5]}</div></div>
+      </div>
+    `;
 
     const subHist = (state.history || []).filter(h => h.subjectId === sub.id).slice(0, 12);
     const histHtml = subHist.length ? subHist.map(h => `
@@ -880,18 +1076,19 @@
         </div>
         <span class="badge ${h.pct >= 80 ? 'badge-def' : h.pct >= 50 ? 'badge-props' : 'badge-warn'}">${h.score} / 10 (${h.pct}%)</span>
       </div>
-    `).join("") : `<p class="muted-sm">Пока нет завершённых пробных билетов. Пройди первый во вкладке «Симулятор билета»!</p>`;
+    `).join("") : `<p class="muted-sm">Пока нет завершённых пробных билетов. Проверь себя во вкладке «Симулятор билета»!</p>`;
 
-    const weakItems = data.items.filter(it => {
-      const s = getStatus(sub.id, it.id);
-      return s === "hard" || s === "review";
-    });
+    const weakItems = data.items
+      .map(it => ({ it, lvl: getLevel(sub.id, it.id) }))
+      .filter(x => x.lvl >= 1 && x.lvl <= 3)
+      .sort((a, b) => a.lvl - b.lvl);
 
     return `
       <div class="stats-grid-2">
         <div class="hero-card">
-          <h3 style="margin-top:0;">📈 Прогресс по темам</h3>
-          ${modRows}
+          <h3 style="margin-top:0;">📈 Прогресс по темам и распределение 1–5</h3>
+          ${distHtml}
+          <div style="margin-top:16px;">${modRows}</div>
         </div>
         <div class="hero-card">
           <h3 style="margin-top:0;">🏆 История пробных билетов</h3>
@@ -899,14 +1096,13 @@
         </div>
       </div>
       <div class="hero-card" style="margin-top:16px;">
-        <h3 style="margin-top:0;">🎯 На повторении и сложные (${weakItems.length})</h3>
-        ${weakItems.length ? weakItems.map(it => {
-          const s = getStatus(sub.id, it.id);
-          return `<div class="history-row">
-            <span>${s === "hard" ? "🔴" : "🟡"} ${escapeHtml(it.title)}</span>
-            <button class="btn btn-sm" data-jump-item="${it.title.slice(0, 28)}">Открыть</button>
-          </div>`;
-        }).join("") : `<p class="muted-sm">Нет вопросов со статусом «Не знаю» или «Повторить».</p>`}
+        <h3 style="margin-top:0;">🎯 Слабые и средние темы (оценки 1–3: ${weakItems.length})</h3>
+        ${weakItems.length ? weakItems.map(({ it, lvl }) => `
+          <div class="history-row">
+            <span>${lvl <= 2 ? `🔴 [${lvl}/5]` : `🟡 [3/5]`} ${escapeHtml(it.title)}</span>
+            <button class="btn btn-sm" data-jump-item="${escapeHtml(it.title.slice(0, 28))}">Открыть</button>
+          </div>
+        `).join("") : `<p class="muted-sm">Нет вопросов с оценками 1–3.</p>`}
       </div>
     `;
   }
@@ -959,6 +1155,7 @@
         }
         currentView.tab = btn.dataset.subTab;
         if (currentView.tab === "cards") rebuildDeck(sub, data, false);
+        syncHash();
         render();
       });
     });
@@ -976,8 +1173,11 @@
       const rt = document.getElementById("refType");
       if (rt) rt.addEventListener("change", e => { uiFilters.type = e.target.value; render(); });
       document.getElementById("refStatus").addEventListener("change", e => { uiFilters.status = e.target.value; render(); });
+      document.getElementById("starredOnlyCb").addEventListener("change", e => { uiFilters.starredOnly = e.target.checked; render(); });
       const hp = document.getElementById("hideProofsCb");
       if (hp) hp.addEventListener("change", e => { uiFilters.hideProofs = e.target.checked; render(); });
+      const hc = document.getElementById("hideCodeCb");
+      if (hc) hc.addEventListener("change", e => { uiFilters.hideCode = e.target.checked; render(); });
       document.getElementById("toggleAllBtn").addEventListener("click", () => { uiFilters.collapsed = !uiFilters.collapsed; render(); });
 
       document.querySelectorAll("[data-toggle-body]").forEach(el => {
@@ -986,9 +1186,15 @@
           if (body) body.classList.toggle("collapsed");
         });
       });
-      document.querySelectorAll("[data-mark-id]").forEach(btn => {
+      document.querySelectorAll("[data-rate-id]").forEach(btn => {
         btn.addEventListener("click", () => {
-          setStatus(sub.id, btn.dataset.markId, btn.dataset.markSt, true);
+          setLevel(sub.id, btn.dataset.rateId, Number(btn.dataset.rateLvl), true);
+          render();
+        });
+      });
+      document.querySelectorAll("[data-star-id]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          toggleStar(sub.id, btn.dataset.starId);
           render();
         });
       });
@@ -1002,9 +1208,14 @@
       document.getElementById("fcModule").addEventListener("change", e => { fcState.module = e.target.value; fcState.idx = 0; fcState.revealed = false; fcState.hintShown = false; rebuildDeck(sub, data, false); render(); });
       const ft = document.getElementById("fcType");
       if (ft) ft.addEventListener("change", e => { fcState.type = e.target.value; fcState.idx = 0; fcState.revealed = false; fcState.hintShown = false; rebuildDeck(sub, data, false); render(); });
-      document.getElementById("fcOnlyWeak").addEventListener("change", e => { fcState.onlyWeak = e.target.checked; fcState.idx = 0; fcState.revealed = false; fcState.hintShown = false; rebuildDeck(sub, data, false); render(); });
+      document.getElementById("fcFilter").addEventListener("change", e => { fcState.filter = e.target.value; fcState.idx = 0; fcState.revealed = false; fcState.hintShown = false; rebuildDeck(sub, data, false); render(); });
+      document.getElementById("fcSmartCb").addEventListener("change", e => { fcState.smartOrder = e.target.checked; fcState.idx = 0; fcState.revealed = false; fcState.hintShown = false; rebuildDeck(sub, data, false); render(); });
       document.getElementById("fcShuffleBtn").addEventListener("click", () => { fcState.idx = 0; fcState.revealed = false; fcState.hintShown = false; rebuildDeck(sub, data, true); render(); });
 
+      const sb = document.getElementById("fcStarBtn");
+      if (sb && fcState.deck[fcState.idx]) {
+        sb.addEventListener("click", () => { toggleStar(sub.id, fcState.deck[fcState.idx].id); render(); });
+      }
       const hb = document.getElementById("fcHintBtn");
       if (hb) hb.addEventListener("click", () => { fcState.hintShown = !fcState.hintShown; render(); });
       const rb = document.getElementById("fcRevealBtn");
@@ -1014,7 +1225,7 @@
       const nb = document.getElementById("fcNextBtn");
       if (nb) nb.addEventListener("click", () => moveCard(1));
       document.querySelectorAll("[data-fc-rate]").forEach(b => {
-        b.addEventListener("click", () => rateCard(sub, data, b.dataset.fcRate));
+        b.addEventListener("click", () => rateCard(sub, data, Number(b.dataset.fcRate)));
       });
     } else if (currentView.tab === "quiz") {
       if (!quizState.active) {
@@ -1042,6 +1253,7 @@
         btn.addEventListener("click", () => {
           uiFilters.search = btn.dataset.jumpItem;
           currentView.tab = "ref";
+          syncHash();
           render();
         });
       });
@@ -1056,11 +1268,17 @@
     render();
   }
 
-  function rateCard(sub, data, st) {
+  function rateCard(sub, data, lvl) {
     if (!fcState.deck.length) return;
     const it = fcState.deck[fcState.idx];
-    setStatus(sub.id, it.id, st, false);
-    if (fcState.onlyWeak && st === "known") {
+    setLevel(sub.id, it.id, lvl, false);
+
+    const shouldRemove =
+      (fcState.filter === "weak" && lvl >= 4) ||
+      (fcState.filter === "red" && lvl > 2) ||
+      (fcState.filter === "yellow" && lvl !== 3);
+
+    if (shouldRemove) {
       fcState.deck.splice(fcState.idx, 1);
       if (fcState.idx >= fcState.deck.length) fcState.idx = 0;
     } else {
@@ -1079,13 +1297,13 @@
     const presetObj = getPresetsForSubject(data).find(p => p.id === presetId) || { minutes: 10, label: "Билет" };
 
     let picked = [];
-    let hideProofs = false;
+    let hideProofs = false, hideCode = false;
     if (data.mode === "tickets") {
       if (presetId === "t1") picked = sample(pool, 1);
       else if (presetId === "t2") picked = sample(pool, 2);
-      else if (presetId === "t3") { picked = sample(pool, 3); hideProofs = true; }
+      else if (presetId === "t3") { picked = sample(pool, 3); hideProofs = true; hideCode = true; }
       else if (presetId === "weak") {
-        const weak = pool.filter(it => getStatus(sub.id, it.id) !== "known");
+        const weak = pool.filter(it => getLevel(sub.id, it.id) < 4);
         picked = sample(weak.length ? weak : pool, Math.min(2, weak.length || pool.length));
       }
     } else {
@@ -1096,7 +1314,7 @@
       else if (presetId === "defs") picked = sample(defs, 4);
       else if (presetId === "thms") picked = sample(nonDefs, 4);
       else if (presetId === "weak") {
-        const weak = pool.filter(it => getStatus(sub.id, it.id) !== "known");
+        const weak = pool.filter(it => getLevel(sub.id, it.id) < 4);
         picked = sample(weak.length ? weak : pool, Math.min(4, weak.length || pool.length));
       }
     }
@@ -1113,6 +1331,7 @@
       title: `Билет №${Math.floor(Math.random() * 90) + 10} (${picked.length} вопр.)`,
       preset: presetObj.label,
       hideProofs,
+      hideCode,
       savedHistory: false
     };
 
@@ -1141,6 +1360,14 @@
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
+  function ratioToLevel(ratio) {
+    if (ratio >= 0.99) return 5;
+    if (ratio >= 0.70) return 4;
+    if (ratio >= 0.40) return 3;
+    if (ratio > 0) return 2;
+    return 1;
+  }
+
   function recalcQuizScore(sub, timeUp) {
     const cbs = Array.from(document.querySelectorAll(".rubric-cb"));
     const total = cbs.length;
@@ -1150,10 +1377,10 @@
 
     let verdict = "Отмечай галочками критерии ниже, чтобы оценить свой ответ.";
     if (checked > 0) {
-      if (pct >= 90) verdict = "🔥 Отличный уровень — уверенная «десятка»!";
-      else if (pct >= 75) verdict = "👍 Хорошо! Докрути пару пропущенных деталей.";
-      else if (pct >= 50) verdict = "🟡 Неплохо, но на экзамене за пропуски снизят балл.";
-      else verdict = "📌 Стоит ещё раз разобрать эти вопросы в карточках.";
+      if (pct >= 90) verdict = "🔥 Отличный уровень — уверенная оценка 5!";
+      else if (pct >= 70) verdict = "👍 Хорошо (уровень 4)! Докрути мелкие детали.";
+      else if (pct >= 40) verdict = "🟡 Средне (уровень 3) — стоит ещё раз повторить.";
+      else verdict = "🔴 Слабо (уровень 1–2) — обязательно разбери эти темы в карточках.";
     }
 
     const box = document.getElementById("quizScoreArea");
@@ -1168,7 +1395,7 @@
           <div style="font-size:13.5px;margin-top:4px;">${verdict}</div>
         </div>
         <div class="btn-row">
-          <button class="btn btn-amber" id="saveQuizOutcomeBtn">💾 Сохранить результат и обновить статусы</button>
+          <button class="btn btn-amber" id="saveQuizOutcomeBtn">💾 Сохранить и выставить оценки 1–5</button>
           <button class="btn btn-primary" id="newQuizBtn">🔄 Новый билет</button>
         </div>
       </div>
@@ -1177,9 +1404,9 @@
     document.getElementById("saveQuizOutcomeBtn").addEventListener("click", () => {
       quizState.items.forEach((it, idx) => {
         const qCbs = Array.from(document.querySelectorAll(`.rubric-cb[data-q="${idx}"]`));
-        const allOk = qCbs.length > 0 && qCbs.every(c => c.checked);
-        const someOk = qCbs.some(c => c.checked);
-        setStatus(sub.id, it.id, allOk ? "known" : someOk ? "review" : "hard", false);
+        const okCount = qCbs.filter(c => c.checked).length;
+        const ratio = qCbs.length ? okCount / qCbs.length : 0;
+        setLevel(sub.id, it.id, ratioToLevel(ratio), false);
       });
       if (!quizState.savedHistory) {
         state.history.unshift({
@@ -1195,7 +1422,7 @@
         logActivity(3);
         saveLocal(true);
       }
-      showToast("✅ Результат сохранён в историю, статусы обновлены!");
+      showToast("✅ Результат сохранён, оценки 1–5 обновлены!");
     });
 
     document.getElementById("newQuizBtn").addEventListener("click", () => {
@@ -1204,7 +1431,7 @@
     });
   }
 
-  // ===== MODALS =====
+  // ===== MODALS & LIGHTBOX =====
   function openSyncModal() {
     document.getElementById("syncKey").value = syncCfg.profile || "";
     updateModalStatusText();
@@ -1224,6 +1451,18 @@
     document.getElementById("subjectEditModal").classList.add("open");
   }
   function closeSubjectEditModal() { document.getElementById("subjectEditModal").classList.remove("open"); }
+
+  function openLightbox(src, caption) {
+    const lb = document.getElementById("imgLightbox");
+    document.getElementById("lightboxImg").src = src;
+    document.getElementById("lightboxCaption").textContent = caption || "";
+    lb.classList.add("open");
+  }
+  function closeLightbox() {
+    const lb = document.getElementById("imgLightbox");
+    lb.classList.remove("open");
+    document.getElementById("lightboxImg").src = "";
+  }
 
   // ===== GLOBAL EVENTS & INIT =====
   function initTheme() {
@@ -1267,9 +1506,40 @@
       updateThemeIcon();
     });
 
+    // Delegated click for Code Copy & Diagram Zoom Lightbox
+    document.addEventListener("click", async e => {
+      const copyBtn = e.target.closest("[data-copy-code]");
+      if (copyBtn) {
+        e.stopPropagation();
+        try {
+          await navigator.clipboard.writeText(decodeURIComponent(copyBtn.dataset.copyCode));
+          const old = copyBtn.textContent;
+          copyBtn.textContent = "✓ Скопировано";
+          setTimeout(() => { copyBtn.textContent = old; }, 1400);
+        } catch {
+          showToast("Не удалось скопировать код");
+        }
+        return;
+      }
+      const zoomImg = e.target.closest("[data-zoom-src]");
+      if (zoomImg) {
+        e.stopPropagation();
+        openLightbox(zoomImg.dataset.zoomSrc, zoomImg.dataset.zoomAlt);
+      }
+    });
+
+    document.getElementById("imgLightbox").addEventListener("click", closeLightbox);
+    document.getElementById("closeLightboxBtn").addEventListener("click", closeLightbox);
+
+    // Scroll-to-top button
+    const topBtn = document.getElementById("scrollTopBtn");
+    window.addEventListener("scroll", () => {
+      topBtn.classList.toggle("show", window.scrollY > 420);
+    }, { passive: true });
+    topBtn.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
+
     // Sync modal actions
     document.getElementById("syncNowBtn").addEventListener("click", () => pullServer(false, false));
-
     document.getElementById("syncSaveProfileBtn").addEventListener("click", async () => {
       const nextProf = document.getElementById("syncKey").value.trim();
       syncCfg.profile = nextProf;
@@ -1292,12 +1562,11 @@
       const reader = new FileReader();
       reader.onload = () => {
         try {
-          const parsed = JSON.parse(String(reader.result || "{}"));
-          state = { ...defaultState(), ...parsed };
+          state = sanitizeState(JSON.parse(String(reader.result || "{}")));
           saveLocal(true);
           render();
           closeSyncModal();
-          showToast("📥 Бэкап успешно загружен и синхронизирован!");
+          showToast("📥 Бэкап загружен и синхронизирован!");
         } catch {
           showToast("❌ Ошибка чтения JSON-файла");
         }
@@ -1315,6 +1584,12 @@
       showToast("Прогресс сброшен");
     });
 
+    // Hash back/forward navigation
+    window.addEventListener("hashchange", () => {
+      applyHashRoute();
+      render();
+    });
+
     // Auto-pull when user switches back to tab / unlocks phone
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") pullServer(true, false);
@@ -1326,19 +1601,30 @@
       }
     }, 20000);
 
-    // Keyboard shortcuts for flashcards
+    // Keyboard shortcuts (Esc for lightbox/modals, Space & 1..5 for flashcards)
     document.addEventListener("keydown", e => {
+      if (e.key === "Escape") {
+        closeLightbox();
+        closeSyncModal();
+        closeSubjectEditModal();
+        return;
+      }
       if (currentView.page !== "subject" || currentView.tab !== "cards") return;
       if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
       const rawSub = subjectsCatalog.find(s => s.id === currentView.subjectId);
       const data = loadedSubjects[currentView.subjectId];
       if (!rawSub || !data) return;
-      if (e.code === "Space") { e.preventDefault(); if (!fcState.revealed) { fcState.revealed = true; render(); } }
-      else if (e.key === "ArrowRight") moveCard(1);
-      else if (e.key === "ArrowLeft") moveCard(-1);
-      else if (fcState.revealed && e.key === "1") rateCard(rawSub, data, "hard");
-      else if (fcState.revealed && e.key === "2") rateCard(rawSub, data, "review");
-      else if (fcState.revealed && e.key === "3") rateCard(rawSub, data, "known");
+
+      if (e.code === "Space") {
+        e.preventDefault();
+        if (!fcState.revealed) { fcState.revealed = true; render(); }
+      } else if (e.key === "ArrowRight") {
+        moveCard(1);
+      } else if (e.key === "ArrowLeft") {
+        moveCard(-1);
+      } else if (fcState.revealed && /^[1-5]$/.test(e.key)) {
+        rateCard(rawSub, data, Number(e.key));
+      }
     });
   }
 
@@ -1348,8 +1634,8 @@
     bindGlobalEvents();
     try {
       await loadCatalog();
+      applyHashRoute();
       render();
-      if (window.katex) render();
       window.addEventListener("load", () => {
         if (window.katex) render();
       });
@@ -1359,7 +1645,6 @@
         <div class="hero-card" style="text-align:center;">
           <h3>Не удалось загрузить данные</h3>
           <p class="muted-sm">${escapeHtml(e.message)}</p>
-          <p class="muted-xs">Если открываешь сайт локально через <code>file://</code>, браузер блокирует <code>fetch()</code> — запускай через GitHub Pages или локальный сервер (<code>npx serve</code> / <code>python -m http.server</code>).</p>
         </div>
       `;
     }

@@ -34,6 +34,15 @@
     <div class="loading-box">Загрузка материалов...</div>
   </main>
 
+  <button class="scroll-top-btn" id="scrollTopBtn" title="Наверх">↑</button>
+
+  <!-- Image Lightbox Modal -->
+  <div class="lightbox-backdrop" id="imgLightbox" aria-hidden="true">
+    <button class="lightbox-close" id="closeLightboxBtn" title="Закрыть (Esc)">✕</button>
+    <img id="lightboxImg" src="" alt="">
+    <div class="lightbox-caption" id="lightboxCaption"></div>
+  </div>
+
   <!-- Sync & Backup Modal -->
   <div class="modal-backdrop" id="syncModal" aria-hidden="true">
     <div class="modal-card">
@@ -43,8 +52,8 @@
       </div>
       <div class="modal-body">
         <p class="muted-sm">
-          Все твои отметки, заметки, даты экзаменов и история билетов <strong>автоматически сохраняются на твоём сервере</strong>.
-          Просто открывай сайт с компьютера или телефона — прогресс везде одинаковый без GitHub и кодов!
+          Все твои оценки (1–5), избранное ⭐, заметки, даты экзаменов и история билетов <strong>автоматически сохраняются на твоём сервере</strong>.
+          Просто открывай сайт с компьютера или телефона — прогресс везде одинаковый!
         </p>
 
         <div class="sync-section">
@@ -55,10 +64,10 @@
           </div>
           <hr style="border:none;border-top:1px solid var(--border);margin:12px 0;">
           <div class="field-group">
-            <label for="syncKey">Профиль / пароль (необязательно — оставь пустым для личного использования)</label>
+            <label for="syncKey">Профиль / пароль (необязательно — оставь пустым для себя)</label>
             <input type="text" id="syncKey" class="text-input" placeholder="Оставь пустым (общий профиль по умолчанию)">
           </div>
-          <p class="muted-xs">Если решишь дать ссылку одногруппнику, каждый может вписать сюда своё имя/пароль, чтобы прогресс хранился отдельно.</p>
+          <p class="muted-xs">Если дашь ссылку одногруппнику, каждый может вписать сюда своё имя, чтобы прогресс хранился раздельно.</p>
           <div class="btn-row">
             <button class="btn btn-sm" id="syncSaveProfileBtn">💾 Сменить профиль</button>
           </div>

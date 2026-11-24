@@ -1,7 +1,5 @@
 /**
- * Lightweight Obsidian-flavored Markdown + KaTeX + Collapsible Proofs Renderer
- * Protects LaTeX math tokens ($...$ and $$...$$) before Markdown parsing so underscores/asterisks
- * inside formulas are never corrupted.
+ * Obsidian-flavored Markdown + KaTeX + Syntax Highlighting + Images + Collapsible Proofs/Code
  */
 (function (global) {
   const CALLOUT_META = {
@@ -14,9 +12,54 @@
   };
 
   function escapeHtml(str) {
-    return str.replace(/[&<>"']/g, m => ({
+    return String(str || "").replace(/[&<>"']/g, m => ({
       "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
     }[m]));
+  }
+
+  // Single-pass tokenizer for Python / JS / C++ syntax highlighting (never corrupts HTML entities)
+  const CODE_TOKEN_RE = /(#[^\n]*|\/\/[^\n]*)|("""[\s\S]*?"""|'''[\s\S]*?'''|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|(@[a-zA-Z_]\w*)|\b(def|class|if|elif|else|while|for|in|return|and|or|not|is|None|True|False|break|continue|pass|from|import|as|try|except|finally|with|lambda|yield|const|let|var|function|struct|void|int|bool|auto)\b|\b(self|range|len|min|max|sum|abs|zip|reversed|enumerate|sorted|print|list|dict|set|tuple)\b|\b(\d+(?:\.\d+)?)\b/g;
+
+  function highlightCode(raw, lang) {
+    if (!lang || lang === "text" || lang === "plain") return escapeHtml(raw);
+    let out = "";
+    let last = 0;
+    CODE_TOKEN_RE.lastIndex = 0;
+    let m;
+    while ((m = CODE_TOKEN_RE.exec(raw)) !== null) {
+      if (m.index > last) out += escapeHtml(raw.slice(last, m.index));
+      const full = escapeHtml(m[0]);
+      if (m[1]) out += `<span class="hl-com">${full}</span>`;
+      else if (m[2]) out += `<span class="hl-str">${full}</span>`;
+      else if (m[3]) out += `<span class="hl-dec">${full}</span>`;
+      else if (m[4]) out += `<span class="hl-kw">${full}</span>`;
+      else if (m[5]) out += `<span class="hl-bi">${full}</span>`;
+      else if (m[6]) out += `<span class="hl-num">${full}</span>`;
+      else out += full;
+      last = m.index + m[0].length;
+    }
+    if (last < raw.length) out += escapeHtml(raw.slice(last));
+    return out;
+  }
+
+  function renderCodeBlock(lang, code, opts) {
+    const clean = code.trimEnd();
+    const label = (lang || "code").toLowerCase();
+    const encoded = encodeURIComponent(clean);
+    const block = `
+      <div class="code-wrap">
+        <div class="code-bar">
+          <span class="code-lang">${escapeHtml(label)}</span>
+          <button type="button" class="code-copy-btn" data-copy-code="${encoded}">📋 Копировать</button>
+        </div>
+        <pre><code class="lang-${escapeHtml(label)}">${highlightCode(clean, label)}</code></pre>
+      </div>
+    `.trim();
+
+    if (opts && opts.hideCode) {
+      return `<details class="proof-spoiler code-spoiler"><summary>💻 Код (${escapeHtml(label)}) <span class="spoiler-sub">(напиши в уме или на листке, затем проверь)</span></summary><div class="proof-inner">${block}</div></details>`;
+    }
+    return block;
   }
 
   function renderLatex(tex, displayMode) {
@@ -29,15 +72,13 @@
           strict: "ignore",
           trust: false
         });
-      } catch (e) {
-        // Fallback below
-      }
+      } catch (e) {}
     }
     const safe = escapeHtml(cleaned);
     return displayMode ? `<div class="mb"><code>${safe}</code></div>` : `<span class="m"><code>${safe}</code></span>`;
   }
 
-  function extractMathAndCode(src) {
+  function extractMathAndCode(src, opts) {
     const tokens = [];
     const put = (html) => {
       const idx = tokens.length;
@@ -47,7 +88,7 @@
 
     // 1. Fenced code blocks ```lang ... ```
     let s = src.replace(/```([a-zA-Z0-9_-]*)\r?\n([\s\S]*?)```/g, (_, lang, code) => {
-      return put(`<pre><code class="lang-${escapeHtml(lang || "text")}">${escapeHtml(code.trimEnd())}</code></pre>`);
+      return put(renderCodeBlock(lang, code, opts));
     });
 
     // 2. Display math $$ ... $$
@@ -60,9 +101,18 @@
       return put(`<code>${escapeHtml(code)}</code>`);
     });
 
-    // 4. Inline math $ ... $ (non-greedy, not starting/ending with space when single line)
+    // 4. Inline math $ ... $
     s = s.replace(/\$([^\n$]+?)\$/g, (_, tex) => {
       return put(renderLatex(tex, false));
+    });
+
+    // 5. Markdown images ![alt](src) -> protect before inline escaping
+    s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_, alt, url) => {
+      const safeAlt = escapeHtml(alt);
+      const safeUrl = escapeHtml(url);
+      return put(
+        `<figure class="md-figure"><img src="${safeUrl}" alt="${safeAlt}" class="md-img" loading="lazy" data-zoom-src="${safeUrl}" data-zoom-alt="${safeAlt}" title="Нажми, чтобы увеличить схему">${safeAlt ? `<figcaption>${safeAlt} <span class="zoom-hint">(нажми для увеличения)</span></figcaption>` : ""}</figure>`
+      );
     });
 
     return { text: s, tokens };
@@ -74,13 +124,9 @@
 
   function renderInline(line, tokens) {
     let out = escapeHtml(line);
-    // Bold + italic
     out = out.replace(/\*\*\*(.+?)\*\*\*/g, "<strong><em>$1</em></strong>");
-    // Bold
     out = out.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
-    // Italic
     out = out.replace(/(^|[^*])\*([^*\n]+?)\*(?!\*)/g, "$1<em>$2</em>");
-    // Links [text](url)
     out = out.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
     return restoreTokens(out, tokens);
   }
@@ -106,12 +152,10 @@
         if (!m) break;
         let itemContent = renderInline(m[1], tokens);
         idx++;
-        // Gather indented continuation lines / nested sub-bullets
         const subLines = [];
         while (idx < lines.length && lines[idx].trim() !== "" && /^\s{2,}/.test(lines[idx]) && !re.test(lines[idx].trimStart() === lines[idx] ? lines[idx] : "")) {
-          // Check if it's a nested list item or continuation
           const cur = lines[idx];
-          if (/^\s{2,}[-*+]\s+/.test(cur) || /^\s{2,}\d+[.)]\s+/.test(cur)) {
+          if (/^\s{2,}[-*+]\s+/.test(cur) || /^\s{2,}\d+[.)]\s+/.test(cur) || /^\s{2,}\u0000TOK\d+\u0000/.test(cur)) {
             subLines.push(cur.replace(/^\s{2}/, ""));
           } else if (/^\s{2,}/.test(cur)) {
             if (subLines.length) subLines.push(cur.replace(/^\s{2}/, ""));
@@ -136,20 +180,17 @@
 
       if (!trimmed) { i++; continue; }
 
-      // Horizontal rule
       if (/^---+$/.test(trimmed)) {
         html += "<hr>";
         i++;
         continue;
       }
 
-      // Headings ##, ###, ####
       const hm = trimmed.match(/^(#{1,4})\s+(.+)$/);
       if (hm) {
         const level = hm[1].length;
         const headingText = hm[2].trim();
 
-        // Collapsible proof support (when heading is "### Доказательство..." or "### Вывод...")
         if (opts.collapsibleProofs && level >= 3 && isProofHeading(headingText)) {
           const proofLines = [];
           i++;
@@ -163,7 +204,7 @@
           }
           const innerHtml = renderBlocks(proofLines.join("\n"), tokens, { ...opts, collapsibleProofs: false });
           const openAttr = opts.hideProofs ? "" : " open";
-          html += `<details class="proof-spoiler"${openAttr}><summary>${renderInline(headingText, tokens)}${opts.hideProofs ? ' <span style="font-weight:500;color:var(--muted);font-size:12px;">(нажми, чтобы проверить себя)</span>' : ""}</summary><div class="proof-inner">${innerHtml}</div></details>`;
+          html += `<details class="proof-spoiler"${openAttr}><summary>${renderInline(headingText, tokens)}${opts.hideProofs ? ' <span class="spoiler-sub">(нажми, чтобы проверить себя)</span>' : ""}</summary><div class="proof-inner">${innerHtml}</div></details>`;
           continue;
         }
 
@@ -173,7 +214,6 @@
         continue;
       }
 
-      // Obsidian Callout: > [!type] Title
       const cm = trimmed.match(/^>\s*\[!(\w+)\]\s*(.*)$/i);
       if (cm) {
         const kind = cm[1].toLowerCase();
@@ -190,7 +230,6 @@
         continue;
       }
 
-      // Standard blockquote
       if (/^>\s?/.test(trimmed)) {
         const bqLines = [];
         while (i < lines.length && /^\s*>/.test(lines[i])) {
@@ -201,7 +240,6 @@
         continue;
       }
 
-      // Markdown table
       if (trimmed.startsWith("|") && i + 1 < lines.length && /^\|[\s:-]+\|/.test(lines[i + 1].trim())) {
         const parseRow = (r) => r.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map(c => c.trim());
         const headers = parseRow(lines[i]);
@@ -211,11 +249,10 @@
           rows.push(parseRow(lines[i]));
           i++;
         }
-        html += `<table class="md-table"><thead><tr>${headers.map(h => `<th>${renderInline(h, tokens)}</th>`).join("")}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${renderInline(c, tokens)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+        html += `<div class="table-scroll"><table class="md-table"><thead><tr>${headers.map(h => `<th>${renderInline(h, tokens)}</th>`).join("")}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${renderInline(c, tokens)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
         continue;
       }
 
-      // Unordered list
       if (/^\s*[-*+]\s+/.test(line)) {
         const res = flushList(false, i);
         html += res.html;
@@ -223,7 +260,6 @@
         continue;
       }
 
-      // Ordered list
       if (/^\s*\d+[.)]\s+/.test(line)) {
         const res = flushList(true, i);
         html += res.html;
@@ -231,19 +267,17 @@
         continue;
       }
 
-      // Standalone block token (like display math or code fence)
       if (/^\u0000TOK\d+\u0000$/.test(trimmed)) {
         html += restoreTokens(trimmed, tokens);
         i++;
         continue;
       }
 
-      // Paragraph (combine consecutive plain lines)
       const pLines = [];
       while (i < lines.length) {
         const l = lines[i];
         const t = l.trim();
-        if (!t || /^---+$/.test(t) || /^#{1,4}\s+/.test(t) || /^>/.test(t) || /^\s*[-*+]\s+/.test(l) || /^\s*\d+[.)]\s+/.test(l) || /^\u0000TOK\d+\u0000$/.test(t)) {
+        if (!t || /^---+$/.test(t) || /^#{1,4}\s+/.test(t) || /^>/.test(t) || t.startsWith("|") || /^\s*[-*+]\s+/.test(l) || /^\s*\d+[.)]\s+/.test(l) || /^\u0000TOK\d+\u0000$/.test(t)) {
           break;
         }
         pLines.push(renderInline(t, tokens));
@@ -257,8 +291,9 @@
 
   function renderMarkdown(md, opts = {}) {
     if (!md) return "";
-    const { text, tokens } = extractMathAndCode(md);
-    return `<div class="md-content">${renderBlocks(text, tokens, { collapsibleProofs: true, hideProofs: false, ...opts })}</div>`;
+    const mergedOpts = { collapsibleProofs: true, hideProofs: false, hideCode: false, ...opts };
+    const { text, tokens } = extractMathAndCode(md, mergedOpts);
+    return `<div class="md-content">${renderBlocks(text, tokens, mergedOpts)}</div>`;
   }
 
   global.SessionMarkdown = { renderMarkdown, renderLatex };
