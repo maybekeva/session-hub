@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Session Hub — Подготовка к сессии</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%232563eb'/><text x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-size='56' font-family='Georgia,serif' font-weight='bold'>Σ</text></svg>">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand" id="goHomeBtn" role="button" tabindex="0" title="На главную (Дашборд)">
+        <div class="brand-logo">Σ</div>
+        <div class="brand-text">
+          <h1>Session Hub</h1>
+          <span id="topbarSubtitle">Подготовка к сессии • 1 курс ПИ</span>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button class="btn btn-sm btn-ghost" id="navHomeBtn" style="display:none;">← Все предметы</button>
+        <button class="btn btn-sm" id="syncBtn" title="Синхронизация прогресса между устройствами">
+          <span class="sync-dot" id="syncDot"></span>
+          <span id="syncBtnLabel">Синхронизация</span>
+        </button>
+        <button class="icon-btn" id="themeToggle" title="Переключить тему">🌙</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="appRoot" class="container">
+    <div class="loading-box">Загрузка материалов...</div>
+  </main>
+
+  <!-- Sync & Backup Modal -->
+  <div class="modal-backdrop" id="syncModal" aria-hidden="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>☁️ Синхронизация прогресса</h3>
+        <button class="icon-btn" id="closeSyncModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="muted-sm">
+          Твой прогресс, заметки, даты экзаменов и история билетов хранятся в браузере.
+          Чтобы они <strong>автоматически синхронизировались между телефоном и компьютером</strong> без сервера, подключи приватный GitHub Gist — либо используй быстрый перенос кодом.
+        </p>
+
+        <div class="sync-section">
+          <h4>1. Автосинк через приватный GitHub Gist (рекомендуется)</h4>
+          <p class="muted-xs">
+            Создай токен на GitHub (<a href="https://github.com/settings/tokens/new?scopes=gist&description=SessionHubSync" target="_blank" rel="noopener">Settings → Tokens (classic)</a> с одной галочкой <code>gist</code>). Токен хранится только локально в твоём браузере.
+          </p>
+          <div class="field-group">
+            <label for="gistToken">GitHub Token (scope: gist)</label>
+            <input type="password" id="gistToken" class="text-input" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx">
+          </div>
+          <div class="field-group">
+            <label for="gistId">Gist ID (оставь пустым — создадим автоматически)</label>
+            <input type="text" id="gistId" class="text-input" placeholder="например, a1b2c3d4e5f6...">
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-primary btn-sm" id="saveGistBtn">💾 Сохранить и синхронизировать</button>
+            <button class="btn btn-sm" id="pullGistBtn">⬇ Загрузить из облака</button>
+            <button class="btn btn-sm" id="copySyncConfigBtn">📋 Копировать связку для телефона</button>
+            <button class="btn btn-sm btn-red" id="disconnectGistBtn">Отключить</button>
+          </div>
+          <div id="gistStatusMsg" class="status-msg"></div>
+        </div>
+
+        <div class="sync-section">
+          <h4>2. Быстрый ручной перенос (без GitHub Token)</h4>
+          <div class="btn-row">
+            <button class="btn btn-sm" id="exportCodeBtn">📤 Скопировать код прогресса</button>
+            <button class="btn btn-sm" id="downloadJsonBtn">⬇ Скачать бэкап .json</button>
+          </div>
+          <div class="field-group" style="margin-top:10px;">
+            <label for="importCodeInput">Вставь код прогресса или связку настройки с другого устройства:</label>
+            <textarea id="importCodeInput" class="text-input" rows="3" placeholder="Вставь сюда скопированный код..."></textarea>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-green btn-sm" id="importCodeBtn">📥 Применить код</button>
+            <button class="btn btn-red btn-sm" id="resetProgressBtn">🗑 Сбросить весь прогресс</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Exam Date / Subject Settings Modal -->
+  <div class="modal-backdrop" id="subjectEditModal" aria-hidden="true">
+    <div class="modal-card modal-sm">
+      <div class="modal-head">
+        <h3 id="subEditTitle">Настройка предмета</h3>
+        <button class="icon-btn" id="closeSubEditModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="field-group">
+          <label for="subEditName">Название предмета</label>
+          <input type="text" id="subEditName" class="text-input">
+        </div>
+        <div class="field-group">
+          <label for="subEditDate">Дата экзамена</label>
+          <input type="date" id="subEditDate" class="text-input">
+        </div>
+        <div class="field-group">
+          <label for="subEditNote">Короткая заметка (формат экзамена, аудитория...)</label>
+          <input type="text" id="subEditNote" class="text-input" placeholder="Например: письменный блок + устный билет">
+        </div>
+        <div class="btn-row" style="margin-top:14px;">
+          <button class="btn btn-primary" id="saveSubEditBtn">Сохранить</button>
+          <button class="btn" id="cancelSubEditBtn">Отмена</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+  <script defer src="assets/md-renderer.js"></script>
+  <script defer src="assets/app.js"></script>
+</body>
+</html>
