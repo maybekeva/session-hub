@@ -24,7 +24,8 @@
   }
 
   let state = defaultState();
-  let syncCfg = { token: "", gistId: "" };
+  let syncCfg = { profile: "" };
+  let serverOnline = false;
   let subjectsCatalog = [];
   let loadedSubjects = {}; // subjectId -> full subject JSON
   let syncTimer = null;
@@ -83,7 +84,11 @@
     return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
   }
 
-  // ===== PERSISTENCE & CLOUD SYNC =====
+  // ===== PERSISTENCE & SERVER SYNC =====
+  function getProfileKey() {
+    return (syncCfg.profile || "").trim() || "default";
+  }
+
   function loadLocal() {
     try {
       const raw = JSON.parse(localStorage.getItem(STATE_KEY) || "null");
@@ -91,17 +96,17 @@
     } catch {}
     try {
       const s = JSON.parse(localStorage.getItem(SYNC_KEY) || "null");
-      if (s && typeof s === "object") syncCfg = { token: s.token || "", gistId: s.gistId || "" };
+      if (s && typeof s === "object") syncCfg = { profile: s.profile || "" };
     } catch {}
   }
 
   function saveLocal(triggerSync = true) {
     state.updatedAt = Date.now();
     try { localStorage.setItem(STATE_KEY, JSON.stringify(state)); } catch {}
-    if (triggerSync && syncCfg.token && syncCfg.gistId) {
+    if (triggerSync) {
       clearTimeout(syncTimer);
       setSyncIndicator("busy", "Сохранение...");
-      syncTimer = setTimeout(() => pushGist(true), 1200);
+      syncTimer = setTimeout(() => pushServer(true), 400);
     }
   }
 
@@ -155,79 +160,94 @@
     if (label) lbl.textContent = label;
   }
 
-  async function pushGist(silent = false) {
-    if (!syncCfg.token) return false;
+  async function pushServer(silent = false) {
     setSyncIndicator("busy", "Синк...");
     try {
-      const payload = {
-        description: "Session Hub — прогресс подготовки к сессии",
-        public: false,
-        files: { "session-hub-progress.json": { content: JSON.stringify(state, null, 2) } }
-      };
-      const url = syncCfg.gistId
-        ? `https://api.github.com/gists/${encodeURIComponent(syncCfg.gistId)}`
-        : "https://api.github.com/gists";
-      const method = syncCfg.gistId ? "PATCH" : "POST";
-
-      const res = await fetch(url, {
-        method,
+      const res = await fetch("/api/progress", {
+        method: "PUT",
         headers: {
-          "Authorization": `token ${syncCfg.token}`,
-          "Accept": "application/vnd.github+json",
-          "Content-Type": "application/json"
+          "Content-Type": "application/json",
+          "X-Sync-Key": getProfileKey()
         },
-        body: JSON.stringify(payload)
+        body: JSON.stringify(state)
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      if (!syncCfg.gistId && data.id) {
-        syncCfg.gistId = data.id;
-        localStorage.setItem(SYNC_KEY, JSON.stringify(syncCfg));
-        const gi = document.getElementById("gistId");
-        if (gi) gi.value = data.id;
-      }
-      setSyncIndicator("ok", "В облаке ✓");
-      if (!silent) showToast("☁️ Прогресс сохранён в приватный Gist!");
+      serverOnline = true;
+      setSyncIndicator("ok", "Синхронизировано");
+      updateModalStatusText();
+      if (!silent) showToast("☁️ Прогресс сохранён на сервере!");
       return true;
     } catch (e) {
-      setSyncIndicator("err", "Ошибка синка");
-      if (!silent) showToast("Ошибка синхронизации: " + e.message);
+      serverOnline = false;
+      setSyncIndicator("", "Локально");
+      updateModalStatusText("Сервер синхронизации недоступен (данные сохранены в браузере).");
+      if (!silent) showToast("Сохранено локально (сервер недоступен)");
       return false;
     }
   }
 
-  async function pullGist(silent = false) {
-    if (!syncCfg.token || !syncCfg.gistId) return false;
-    setSyncIndicator("busy", "Загрузка...");
+  async function pullServer(silent = false, forceAdopt = false) {
     try {
-      const res = await fetch(`https://api.github.com/gists/${encodeURIComponent(syncCfg.gistId)}`, {
-        headers: {
-          "Authorization": `token ${syncCfg.token}`,
-          "Accept": "application/vnd.github+json"
-        }
+      const res = await fetch("/api/progress", {
+        headers: { "X-Sync-Key": getProfileKey() },
+        cache: "no-store"
       });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      const file = data.files && data.files["session-hub-progress.json"];
-      if (file && file.content) {
-        const remote = JSON.parse(file.content);
-        if ((remote.updatedAt || 0) >= (state.updatedAt || 0)) {
-          state = { ...defaultState(), ...remote };
+      if (res.status === 404) {
+        serverOnline = true;
+        if (forceAdopt) {
+          state = defaultState();
           localStorage.setItem(STATE_KEY, JSON.stringify(state));
-          if (!silent) showToast("☁️ Прогресс обновлён из облака!");
           render();
-        } else {
-          // Local is newer -> push up
-          await pushGist(true);
+        } else if ((state.updatedAt || 0) > 0) {
+          await pushServer(true);
         }
+        setSyncIndicator("ok", "Синхронизировано");
+        updateModalStatusText();
+        if (!silent) showToast("☁️ Профиль готов, синхронизация активна!");
+        return true;
       }
-      setSyncIndicator("ok", "В облаке ✓");
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const remote = await res.json();
+      serverOnline = true;
+      const remoteTs = remote.updatedAt || 0;
+      const localTs = state.updatedAt || 0;
+
+      if (forceAdopt || remoteTs > localTs) {
+        state = { ...defaultState(), ...remote };
+        localStorage.setItem(STATE_KEY, JSON.stringify(state));
+        if (!isUserTyping()) render();
+        if (!silent) showToast("☁️ Прогресс обновлён с сервера!");
+      } else if (localTs > remoteTs) {
+        await pushServer(true);
+      }
+      setSyncIndicator("ok", "Синхронизировано");
+      updateModalStatusText();
       return true;
     } catch (e) {
-      setSyncIndicator("err", "Ошибка синка");
-      if (!silent) showToast("Не удалось загрузить из Gist: " + e.message);
+      serverOnline = false;
+      setSyncIndicator("", "Локально");
+      updateModalStatusText("Автосинк работает на сервере (сейчас открыта локальная копия).");
+      if (!silent) showToast("Не удалось связаться с сервером синхронизации");
       return false;
     }
+  }
+
+  function isUserTyping() {
+    const el = document.activeElement;
+    return el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA");
+  }
+
+  function updateModalStatusText(errText) {
+    const msg = document.getElementById("syncStatusMsg");
+    if (!msg) return;
+    if (errText) {
+      msg.textContent = "ℹ️ " + errText;
+      return;
+    }
+    const prof = getProfileKey() === "default" ? "Основной (по умолчанию)" : getProfileKey();
+    msg.textContent = serverOnline
+      ? `✅ Автосинхронизация включена • Профиль: ${prof}`
+      : `⚪ Локальный режим • Профиль: ${prof}`;
   }
 
   // ===== DATA LOADING =====
@@ -1186,11 +1206,8 @@
 
   // ===== MODALS =====
   function openSyncModal() {
-    document.getElementById("gistToken").value = syncCfg.token || "";
-    document.getElementById("gistId").value = syncCfg.gistId || "";
-    document.getElementById("gistStatusMsg").textContent = syncCfg.token && syncCfg.gistId
-      ? `✅ Подключён Gist: ${syncCfg.gistId}`
-      : "Облачная синхронизация пока не подключена.";
+    document.getElementById("syncKey").value = syncCfg.profile || "";
+    updateModalStatusText();
     document.getElementById("syncModal").classList.add("open");
   }
   function closeSyncModal() { document.getElementById("syncModal").classList.remove("open"); }
@@ -1251,40 +1268,14 @@
     });
 
     // Sync modal actions
-    document.getElementById("saveGistBtn").addEventListener("click", async () => {
-      const token = document.getElementById("gistToken").value.trim();
-      const gistId = document.getElementById("gistId").value.trim();
-      if (!token) { showToast("Введи GitHub Token!"); return; }
-      syncCfg = { token, gistId };
+    document.getElementById("syncNowBtn").addEventListener("click", () => pullServer(false, false));
+
+    document.getElementById("syncSaveProfileBtn").addEventListener("click", async () => {
+      const nextProf = document.getElementById("syncKey").value.trim();
+      syncCfg.profile = nextProf;
       localStorage.setItem(SYNC_KEY, JSON.stringify(syncCfg));
-      const ok = gistId ? await pullGist(false) : await pushGist(false);
-      document.getElementById("gistStatusMsg").textContent = ok
-        ? `✅ Синхронизировано! Gist ID: ${syncCfg.gistId}`
-        : "❌ Ошибка: проверь токен (нужна галочка gist) и Gist ID.";
-    });
-
-    document.getElementById("pullGistBtn").addEventListener("click", () => pullGist(false));
-
-    document.getElementById("copySyncConfigBtn").addEventListener("click", async () => {
-      if (!syncCfg.token || !syncCfg.gistId) { showToast("Сначала подключи Gist!"); return; }
-      const code = "SYNC:" + btoa(unescape(encodeURIComponent(JSON.stringify(syncCfg))));
-      await navigator.clipboard.writeText(code);
-      showToast("📋 Связка скопирована! Вставь её в поле «Применить код» на телефоне.");
-    });
-
-    document.getElementById("disconnectGistBtn").addEventListener("click", () => {
-      syncCfg = { token: "", gistId: "" };
-      localStorage.removeItem(SYNC_KEY);
-      document.getElementById("gistToken").value = "";
-      document.getElementById("gistId").value = "";
-      document.getElementById("gistStatusMsg").textContent = "Облачная синхронизация отключена.";
-      setSyncIndicator("", "Синхронизация");
-    });
-
-    document.getElementById("exportCodeBtn").addEventListener("click", async () => {
-      const code = "DATA:" + btoa(unescape(encodeURIComponent(JSON.stringify(state))));
-      await navigator.clipboard.writeText(code);
-      showToast("📤 Код прогресса скопирован в буфер!");
+      await pullServer(false, true);
+      updateModalStatusText();
     });
 
     document.getElementById("downloadJsonBtn").addEventListener("click", () => {
@@ -1295,40 +1286,45 @@
       a.click();
     });
 
-    document.getElementById("importCodeBtn").addEventListener("click", async () => {
-      const raw = document.getElementById("importCodeInput").value.trim();
-      if (!raw) return;
-      try {
-        if (raw.startsWith("SYNC:")) {
-          const parsed = JSON.parse(decodeURIComponent(escape(atob(raw.slice(5)))));
-          syncCfg = { token: parsed.token || "", gistId: parsed.gistId || "" };
-          localStorage.setItem(SYNC_KEY, JSON.stringify(syncCfg));
-          document.getElementById("gistToken").value = syncCfg.token;
-          document.getElementById("gistId").value = syncCfg.gistId;
-          await pullGist(false);
-          closeSyncModal();
-        } else {
-          const jsonStr = raw.startsWith("DATA:") ? decodeURIComponent(escape(atob(raw.slice(5)))) : raw;
-          const parsed = JSON.parse(jsonStr);
+    document.getElementById("uploadJsonInput").addEventListener("change", e => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result || "{}"));
           state = { ...defaultState(), ...parsed };
           saveLocal(true);
           render();
           closeSyncModal();
-          showToast("📥 Прогресс успешно восстановлен!");
+          showToast("📥 Бэкап успешно загружен и синхронизирован!");
+        } catch {
+          showToast("❌ Ошибка чтения JSON-файла");
         }
-      } catch (e) {
-        showToast("❌ Некорректный код бэкапа");
-      }
+        e.target.value = "";
+      };
+      reader.readAsText(file);
     });
 
     document.getElementById("resetProgressBtn").addEventListener("click", () => {
-      if (!confirm("Точно сбросить весь локальный прогресс и историю?")) return;
+      if (!confirm("Точно сбросить весь прогресс и историю на всех устройствах?")) return;
       state = defaultState();
       saveLocal(true);
       render();
       closeSyncModal();
       showToast("Прогресс сброшен");
     });
+
+    // Auto-pull when user switches back to tab / unlocks phone
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") pullServer(true, false);
+    });
+    window.addEventListener("focus", () => pullServer(true, false));
+    setInterval(() => {
+      if (document.visibilityState === "visible" && !quizState.active && !isUserTyping()) {
+        pullServer(true, false);
+      }
+    }, 20000);
 
     // Keyboard shortcuts for flashcards
     document.addEventListener("keydown", e => {
@@ -1353,14 +1349,11 @@
     try {
       await loadCatalog();
       render();
-      // Re-render once KaTeX script finishes loading (defer)
+      if (window.katex) render();
       window.addEventListener("load", () => {
         if (window.katex) render();
       });
-      if (syncCfg.token && syncCfg.gistId) {
-        setSyncIndicator("ok", "В облаке ✓");
-        pullGist(true);
-      }
+      await pullServer(true, false);
     } catch (e) {
       document.getElementById("appRoot").innerHTML = `
         <div class="hero-card" style="text-align:center;">

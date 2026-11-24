@@ -41,18 +41,47 @@ server {
     index index.html;
 
     location ~ /\.(git|nojekyll) { deny all; return 404; }
-    location ~ ^/(deploy|scripts)/ { deny all; return 404; }
+    location ~ ^/(deploy|scripts|server)/ { deny all; return 404; }
+    location /api/ {
+        proxy_pass http://127.0.0.1:8787;
+        proxy_set_header Host \$host;
+        client_max_body_size 4m;
+    }
     location ~* \.json\$ { add_header Cache-Control "no-cache"; try_files \$uri =404; }
     location / { try_files \$uri \$uri/ /index.html; }
 }
 EOF
+
+echo "==> Installing sync service (127.0.0.1:8787)"
+command -v python3 >/dev/null || { apt-get update -qq && apt-get install -y -qq python3; }
+mkdir -p /var/lib/session-hub
+chmod 700 /var/lib/session-hub
+cat > /etc/systemd/system/session-hub-sync.service <<EOF
+[Unit]
+Description=Session Hub progress sync API
+After=network.target
+
+[Service]
+ExecStart=/usr/bin/python3 ${DIR}/server/sync_server.py
+Environment=SYNC_DATA_DIR=/var/lib/session-hub
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
+EOF
+systemctl daemon-reload
+systemctl enable -q session-hub-sync
+systemctl restart session-hub-sync
+sleep 1
+curl -fsS http://127.0.0.1:8787/api/health >/dev/null && echo "    sync API is running"
 
 echo "==> Testing and reloading nginx"
 nginx -t
 systemctl reload nginx
 
 echo "==> Auto-update every 5 minutes (cron)"
-( crontab -l 2>/dev/null | grep -v 'session-hub' ; echo "*/5 * * * * git -C ${DIR} pull -q --ff-only >/dev/null 2>&1" ) | crontab -
+( crontab -l 2>/dev/null | grep -v 'session-hub' ; echo "*/5 * * * * git -C ${DIR} pull -q --ff-only >/dev/null 2>&1 && systemctl try-restart session-hub-sync # session-hub" ) | crontab -
 
 echo "==> Reload nginx after certificate renewal"
 mkdir -p /etc/letsencrypt/renewal-hooks/deploy

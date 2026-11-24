@@ -43,44 +43,35 @@
       </div>
       <div class="modal-body">
         <p class="muted-sm">
-          Твой прогресс, заметки, даты экзаменов и история билетов хранятся в браузере.
-          Чтобы они <strong>автоматически синхронизировались между телефоном и компьютером</strong> без сервера, подключи приватный GitHub Gist — либо используй быстрый перенос кодом.
+          Все твои отметки, заметки, даты экзаменов и история билетов <strong>автоматически сохраняются на твоём сервере</strong>.
+          Просто открывай сайт с компьютера или телефона — прогресс везде одинаковый без GitHub и кодов!
         </p>
 
         <div class="sync-section">
-          <h4>1. Автосинк через приватный GitHub Gist (рекомендуется)</h4>
-          <p class="muted-xs">
-            Создай токен на GitHub (<a href="https://github.com/settings/tokens/new?scopes=gist&description=SessionHubSync" target="_blank" rel="noopener">Settings → Tokens (classic)</a> с одной галочкой <code>gist</code>). Токен хранится только локально в твоём браузере.
-          </p>
-          <div class="field-group">
-            <label for="gistToken">GitHub Token (scope: gist)</label>
-            <input type="password" id="gistToken" class="text-input" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx">
-          </div>
-          <div class="field-group">
-            <label for="gistId">Gist ID (оставь пустым — создадим автоматически)</label>
-            <input type="text" id="gistId" class="text-input" placeholder="например, a1b2c3d4e5f6...">
-          </div>
+          <h4>☁️ Статус синхронизации с сервером</h4>
+          <div id="syncStatusMsg" class="status-msg" style="margin-bottom:10px;">Проверка связи с сервером...</div>
           <div class="btn-row">
-            <button class="btn btn-primary btn-sm" id="saveGistBtn">💾 Сохранить и синхронизировать</button>
-            <button class="btn btn-sm" id="pullGistBtn">⬇ Загрузить из облака</button>
-            <button class="btn btn-sm" id="copySyncConfigBtn">📋 Копировать связку для телефона</button>
-            <button class="btn btn-sm btn-red" id="disconnectGistBtn">Отключить</button>
+            <button class="btn btn-primary btn-sm" id="syncNowBtn">🔄 Синхронизировать сейчас</button>
           </div>
-          <div id="gistStatusMsg" class="status-msg"></div>
+          <hr style="border:none;border-top:1px solid var(--border);margin:12px 0;">
+          <div class="field-group">
+            <label for="syncKey">Профиль / пароль (необязательно — оставь пустым для личного использования)</label>
+            <input type="text" id="syncKey" class="text-input" placeholder="Оставь пустым (общий профиль по умолчанию)">
+          </div>
+          <p class="muted-xs">Если решишь дать ссылку одногруппнику, каждый может вписать сюда своё имя/пароль, чтобы прогресс хранился отдельно.</p>
+          <div class="btn-row">
+            <button class="btn btn-sm" id="syncSaveProfileBtn">💾 Сменить профиль</button>
+          </div>
         </div>
 
         <div class="sync-section">
-          <h4>2. Быстрый ручной перенос (без GitHub Token)</h4>
+          <h4>Файловая резервная копия (.json)</h4>
           <div class="btn-row">
-            <button class="btn btn-sm" id="exportCodeBtn">📤 Скопировать код прогресса</button>
             <button class="btn btn-sm" id="downloadJsonBtn">⬇ Скачать бэкап .json</button>
-          </div>
-          <div class="field-group" style="margin-top:10px;">
-            <label for="importCodeInput">Вставь код прогресса или связку настройки с другого устройства:</label>
-            <textarea id="importCodeInput" class="text-input" rows="3" placeholder="Вставь сюда скопированный код..."></textarea>
-          </div>
-          <div class="btn-row">
-            <button class="btn btn-green btn-sm" id="importCodeBtn">📥 Применить код</button>
+            <label class="btn btn-sm" style="cursor:pointer;">
+              ⬆ Загрузить из .json
+              <input type="file" id="uploadJsonInput" accept=".json,application/json" style="display:none;">
+            </label>
             <button class="btn btn-red btn-sm" id="resetProgressBtn">🗑 Сбросить весь прогресс</button>
           </div>
         </div>
