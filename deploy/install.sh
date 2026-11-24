@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Session Hub installer for an existing nginx + Let's Encrypt server.
+# Session Hub installer & updater for nginx + Let's Encrypt server.
 # Safe for VPN: uses a separate port, never touches xray/3x-ui configs.
 set -euo pipefail
 
 PORT="${PORT:-9443}"
 DOMAIN="${DOMAIN:-bywaygo.duckdns.org}"
-REPO="${REPO:-https://github.com/Maybekeva/session-hub.git}"
+REPO="${REPO:-https://github.com/maybekeva/session-hub.git}"
 DIR="/var/www/session-hub"
 CERT_DIR="/etc/letsencrypt/live/${DOMAIN}"
 CONF="/etc/nginx/conf.d/session-hub.conf"
@@ -17,12 +17,17 @@ if ss -tln | grep -qE "[:.]${PORT}\s" && [ ! -f "$CONF" ]; then
 fi
 command -v git >/dev/null || { apt-get update -qq && apt-get install -y -qq git; }
 
-echo "==> Fetching site files"
+echo "==> Fetching latest site files from GitHub"
+git config --global --add safe.directory "$DIR" || true
 if [ -d "${DIR}/.git" ]; then
-  git -C "$DIR" pull -q --ff-only
+  git -C "$DIR" remote set-url origin "$REPO"
+  git -C "$DIR" config core.filemode false
+  git -C "$DIR" fetch -q origin main
+  git -C "$DIR" reset -q --hard origin/main
 else
   rm -rf "$DIR"
   git clone -q --depth 1 "$REPO" "$DIR"
+  git -C "$DIR" config core.filemode false
 fi
 chmod -R a+rX "$DIR"
 
@@ -40,15 +45,21 @@ server {
     root ${DIR};
     index index.html;
 
-    location ~ /\.(git|nojekyll) { deny all; return 404; }
+    location ~ /\.(git|gitattributes|gitignore|nojekyll) { deny all; return 404; }
     location ~ ^/(deploy|scripts|server)/ { deny all; return 404; }
     location /api/ {
         proxy_pass http://127.0.0.1:8787;
         proxy_set_header Host \$host;
         client_max_body_size 4m;
     }
-    location ~* \.json\$ { add_header Cache-Control "no-cache"; try_files \$uri =404; }
-    location / { try_files \$uri \$uri/ /index.html; }
+    location ~* \.(html|js|css|json)\$ {
+        add_header Cache-Control "no-cache, must-revalidate";
+        try_files \$uri =404;
+    }
+    location / {
+        add_header Cache-Control "no-cache, must-revalidate";
+        try_files \$uri \$uri/ /index.html;
+    }
 }
 EOF
 
@@ -80,8 +91,15 @@ echo "==> Testing and reloading nginx"
 nginx -t
 systemctl reload nginx
 
-echo "==> Auto-update every 5 minutes (cron)"
-( crontab -l 2>/dev/null | grep -v 'session-hub' ; echo "*/5 * * * * git -C ${DIR} pull -q --ff-only >/dev/null 2>&1 && systemctl try-restart session-hub-sync # session-hub" ) | crontab -
+echo "==> Setting up reliable auto-update every 2 minutes (/etc/cron.d/session-hub)"
+( crontab -l 2>/dev/null | grep -v 'session-hub' || true ) | crontab - 2>/dev/null || true
+cat > /etc/cron.d/session-hub <<EOF
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+HOME=/root
+*/2 * * * * root git -C ${DIR} fetch -q origin main && git -C ${DIR} reset -q --hard origin/main && chmod -R a+rX ${DIR} >/dev/null 2>&1
+EOF
+chmod 644 /etc/cron.d/session-hub
 
 echo "==> Reload nginx after certificate renewal"
 mkdir -p /etc/letsencrypt/renewal-hooks/deploy
@@ -89,4 +107,5 @@ printf '#!/bin/sh\nsystemctl reload nginx\n' > /etc/letsencrypt/renewal-hooks/de
 chmod +x /etc/letsencrypt/renewal-hooks/deploy/reload-nginx.sh
 
 echo
-echo "DONE! Site: https://${DOMAIN}:${PORT}/"
+echo "DONE! Commit deployed: $(git -C "$DIR" rev-parse --short HEAD)"
+echo "Site: https://${DOMAIN}:${PORT}/"
