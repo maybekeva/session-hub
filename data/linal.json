@@ -36,6 +36,16 @@
       "id": 7,
       "name": "7. Линейная зависимость, базис и координаты (стр. 53–61)",
       "short": "7. Линейная зависимость, базис и координаты"
+    },
+    {
+      "id": 8,
+      "name": "8. Базис, размерность и ранг матрицы (новые лекции, стр. 1–12)",
+      "short": "8. Базис, размерность и ранг"
+    },
+    {
+      "id": 9,
+      "name": "9. Линейные отображения и СЛУ (новые лекции, стр. 13–25)",
+      "short": "9. Линейные отображения и СЛУ"
     }
   ],
   "items": [
@@ -888,6 +898,248 @@
         "Верное неравенство s ≤ k"
       ],
       "examNote": "⚠️ На стр. 61 в тетради написано V ∈ ℝⁿ и не уточнено bᵢ ∈ V — обязательно пиши V ⊆ ℝⁿ и b₁,…,bₛ ∈ V!"
+    },
+    {
+      "id": "m8_basis_crit",
+      "module": 8,
+      "type": "thm",
+      "badge": "нов. стр. 2–3",
+      "title": "Критерий базиса подпространства",
+      "prompt": "Сформулируйте критерий базиса подпространства V ⊂ ℝⁿ.",
+      "hints": "Единственность разложения любого вектора v ∈ V по системе {a₁, …, aₖ}.",
+      "answerFormat": "html",
+      "answerHtml": "<p>Пусть <span class=\"m\">{<i>a</i><sub>1</sub>, …, <i>a</i><sub><i>k</i></sub>}</span> — система векторов из подпространства <span class=\"m\"><i>V</i> ⊂ ℝ<sup><i>n</i></sup></span> (<span class=\"m\"><i>V</i> ≠ {0}</span>). Тогда:</p>\n      <div class=\"mb\"><span class=\"m\">{<i>a</i><sub>1</sub>, …, <i>a</i><sub><i>k</i></sub>}</span> — базис <span class=\"m\"><i>V</i></span> &nbsp;⇔&nbsp; любой вектор <span class=\"m\"><i>v</i> ∈ <i>V</i></span> представляется в виде <span class=\"m\"><i>v</i> = α<sub>1</sub><i>a</i><sub>1</sub> + … + α<sub><i>k</i></sub><i>a</i><sub><i>k</i></sub></span> (<span class=\"m\">α<sub><i>i</i></sub> ∈ ℝ</span>) <strong>единственным образом</strong>.</div>",
+      "proofSimple": true,
+      "proofHtml": "<p><strong>(⇒)</strong> Пусть <span class=\"m\">{<i>a</i><sub>1</sub>, …, <i>a</i><sub><i>k</i></sub>}</span> — базис. Разложение существует по определению базиса. Предположим, оно не единственно: <span class=\"m\"><i>v</i> = ∑ α<sub><i>i</i></sub><i>a</i><sub><i>i</i></sub> = ∑ β<sub><i>i</i></sub><i>a</i><sub><i>i</i></sub></span>, причём <span class=\"m\">(α<sub>1</sub>, …, α<sub><i>k</i></sub>) ≠ (β<sub>1</sub>, …, β<sub><i>k</i></sub>)</span>. Вычитая, получаем <span class=\"m\">∑ (α<sub><i>i</i></sub> − β<sub><i>i</i></sub>)<i>a</i><sub><i>i</i></sub> = 0</span> с ненулевым набором коэффициентов — противоречие с линейной независимостью базиса.</p>\n      <p><strong>(⇐)</strong> Пусть разложение единственно для любого <span class=\"m\"><i>v</i> ∈ <i>V</i></span>. Второе условие базиса уже выполнено. Проверим линейную независимость: если <span class=\"m\">β<sub>1</sub><i>a</i><sub>1</sub> + … + β<sub><i>k</i></sub><i>a</i><sub><i>k</i></sub> = 0</span>, то с другой стороны <span class=\"m\">0 = 0·<i>a</i><sub>1</sub> + … + 0·<i>a</i><sub><i>k</i></sub></span>. В силу единственности разложения нулевого вектора все <span class=\"m\">β<sub><i>i</i></sub> = 0</span>, значит система линейно независима.</p>",
+      "criteria": [
+        "Указано условие: система векторов из подпространства V",
+        "Сформулирована эквивалентность (⇔) с единственностью разложения каждого v ∈ V"
+      ],
+      "examNote": ""
+    },
+    {
+      "id": "m8_coords",
+      "module": 8,
+      "type": "def",
+      "badge": "нов. стр. 3",
+      "title": "Координаты вектора в базисе",
+      "prompt": "Дайте определение координат вектора v ∈ V в базисе {a₁, …, aₖ}.",
+      "hints": "Набор коэффициентов (α₁, …, αₖ) в разложении v = α₁a₁ + … + αₖaₖ.",
+      "answerFormat": "html",
+      "answerHtml": "<p>Пусть <span class=\"m\"><i>V</i> ⊂ ℝ<sup><i>n</i></sup></span> (<span class=\"m\"><i>V</i> ≠ {0}</span>), <span class=\"m\">{<i>a</i><sub>1</sub>, …, <i>a</i><sub><i>k</i></sub>}</span> — базис <span class=\"m\"><i>V</i></span>, и <span class=\"m\"><i>v</i> ∈ <i>V</i></span> разложен по базису: <span class=\"m\"><i>v</i> = α<sub>1</sub><i>a</i><sub>1</sub> + … + α<sub><i>k</i></sub><i>a</i><sub><i>k</i></sub></span> (<span class=\"m\">α<sub><i>i</i></sub> ∈ ℝ</span>).</p>\n      <p>Набор чисел <span class=\"m\">(α<sub>1</sub>, α<sub>2</sub>, …, α<sub><i>k</i></sub>)</span> называется <strong>координатами вектора <span class=\"m\"><i>v</i></span> в базисе <span class=\"m\">{<i>a</i><sub>1</sub>, …, <i>a</i><sub><i>k</i></sub>}</span></strong>.</p>",
+      "criteria": [
+        "Указано разложение вектора по базису",
+        "Координаты — это упорядоченный набор коэффициентов (α₁, …, αₖ)"
+      ],
+      "examNote": ""
+    },
+    {
+      "id": "m8_lin_indep_thm",
+      "module": 8,
+      "type": "thm",
+      "badge": "нов. стр. 4–5",
+      "title": "Теорема о линейно независимой системе векторов",
+      "prompt": "Сформулируйте теорему о числе векторов в линейно независимой системе и следствие для ℝⁿ.",
+      "hints": "Если в V есть базис из k векторов, а {b₁, …, bₛ} — л.н., то s ≤ k.",
+      "answerFormat": "html",
+      "answerHtml": "<p>Пусть <span class=\"m\"><i>V</i> ⊂ ℝ<sup><i>n</i></sup></span> (<span class=\"m\"><i>V</i> ≠ {0}</span>), <span class=\"m\">{<i>a</i><sub>1</sub>, …, <i>a</i><sub><i>k</i></sub>}</span> — базис <span class=\"m\"><i>V</i></span>, а система <span class=\"m\">{<i>b</i><sub>1</sub>, …, <i>b</i><sub><i>s</i></sub>} ⊂ <i>V</i></span> линейно независима. Тогда <span class=\"m\"><i>s</i> ≤ <i>k</i></span>.</p>\n      <p><strong>Следствие:</strong> Если <span class=\"m\">{<i>a</i><sub>1</sub>, …, <i>a</i><sub><i>k</i></sub>} ⊂ ℝ<sup><i>n</i></sup></span> линейно независима, то <span class=\"m\"><i>k</i> ≤ <i>n</i></span>.</p>",
+      "proofSimple": false,
+      "proofHtml": "<p>Разложим каждый вектор <span class=\"m\"><i>b</i><sub><i>j</i></sub></span> по базису: <span class=\"m\"><i>b</i><sub><i>j</i></sub> = ∑<sub><i>i</i>=1..<i>k</i></sub> α<sub><i>ij</i></sub><i>a</i><sub><i>i</i></sub></span>. Предположим, что <span class=\"m\"><i>s</i> &gt; <i>k</i></span>. Составим линейную комбинацию <span class=\"m\">λ<sub>1</sub><i>b</i><sub>1</sub> + … + λ<sub><i>s</i></sub><i>b</i><sub><i>s</i></sub> = 0</span>. Подставляя разложения и приравнивая коэффициенты при базисных <span class=\"m\"><i>a</i><sub><i>i</i></sub></span> к нулю, получаем однородную СЛУ из <span class=\"m\"><i>k</i></span> уравнений с <span class=\"m\"><i>s</i></span> неизвестными. Так как <span class=\"m\"><i>s</i> &gt; <i>k</i></span>, у неё есть ненулевое решение <span class=\"m\">(λ<sub>1</sub>⁰, …, λ<sub><i>s</i></sub>⁰) ≠ 0</span>. Получаем нетривиальную линейную комбинацию <span class=\"m\"><i>b</i><sub>1</sub>, …, <i>b</i><sub><i>s</i></sub></span>, равную нулю — противоречие с их линейной независимостью. Значит <span class=\"m\"><i>s</i> ≤ <i>k</i></span>.</p>",
+      "criteria": [
+        "Даны базис из k векторов и л.н. система из s векторов",
+        "Вывод: s ≤ k (и следствие k ≤ n для ℝⁿ)"
+      ],
+      "examNote": ""
+    },
+    {
+      "id": "m8_basis_thm",
+      "module": 8,
+      "type": "thm",
+      "badge": "нов. стр. 5–6",
+      "title": "Теорема о базисе подпространства",
+      "prompt": "Сформулируйте теорему о существовании базиса и числе векторов в разных базисах.",
+      "hints": "1) Любое ненулевое подпространство обладает конечным базисом; 2) в разных базисах одинаковое число векторов.",
+      "answerFormat": "html",
+      "answerHtml": "<p>Пусть <span class=\"m\"><i>V</i> ⊂ ℝ<sup><i>n</i></sup></span> (<span class=\"m\"><i>V</i> ≠ {0}</span>) — подпространство. Тогда:</p>\n      <ul class=\"ans-list\">\n        <li>существует базис <span class=\"m\"><i>V</i></span> (любое ненулевое подпространство обладает конечным базисом);</li>\n        <li>в разных базисах <span class=\"m\"><i>V</i></span> одинаковое количество векторов.</li>\n      </ul>",
+      "proofSimple": false,
+      "proofHtml": "<p><strong>1)</strong> Так как <span class=\"m\"><i>V</i> ≠ {0}</span>, найдётся <span class=\"m\"><i>v</i><sub>1</sub> ∈ <i>V</i>, <i>v</i><sub>1</sub> ≠ 0</span>. Если <span class=\"m\"><i>V</i> = ⟨<i>v</i><sub>1</sub>⟩</span>, то <span class=\"m\">{<i>v</i><sub>1</sub>}</span> — базис. Иначе существует <span class=\"m\"><i>v</i><sub>2</sub> ∈ <i>V</i>  ⟨<i>v</i><sub>1</sub>⟩</span>, тогда <span class=\"m\">{<i>v</i><sub>1</sub>, <i>v</i><sub>2</sub>}</span> линейно независима. Продолжаем процесс: по следствию из предыдущей теоремы в <span class=\"m\">ℝ<sup><i>n</i></sup></span> не может быть больше <span class=\"m\"><i>n</i></span> линейно независимых векторов, поэтому процесс оборвётся на некотором шаге <span class=\"m\"><i>k</i> ≤ <i>n</i></span> и даст базис <span class=\"m\">{<i>v</i><sub>1</sub>, …, <i>v</i><sub><i>k</i></sub>}</span>.</p>\n      <p><strong>2)</strong> Пусть <span class=\"m\">{<i>a</i><sub>1</sub>, …, <i>a</i><sub><i>s</i></sub>}</span> и <span class=\"m\">{<i>b</i><sub>1</sub>, …, <i>b</i><sub><i>t</i></sub>}</span> — два базиса <span class=\"m\"><i>V</i></span>. По теореме о линейно независимой системе <span class=\"m\"><i>s</i> ≤ <i>t</i></span> и <span class=\"m\"><i>t</i> ≤ <i>s</i></span>, откуда <span class=\"m\"><i>s</i> = <i>t</i></span>.</p>",
+      "criteria": [
+        "Указано существование конечного базиса для V ≠ {0}",
+        "Указано равенство числа векторов во всех базисах V"
+      ],
+      "examNote": ""
+    },
+    {
+      "id": "m8_dim_rank_sys",
+      "module": 8,
+      "type": "def",
+      "badge": "нов. стр. 7",
+      "title": "Размерность пространства и ранг системы векторов",
+      "prompt": "Дайте определения размерности подпространства V и ранга системы векторов {a₁, …, aₖ}.",
+      "hints": "dim V — число векторов в базисе (для {0} равна 0); r(A) = dim ⟨a₁, …, aₖ⟩.",
+      "answerFormat": "html",
+      "answerHtml": "<p><strong>Размерностью подпространства</strong> <span class=\"m\"><i>V</i> ⊂ ℝ<sup><i>n</i></sup></span> (<span class=\"m\"><i>V</i> ≠ {0}</span>) называется число векторов в его базисе; обозначается <span class=\"m\">dim <i>V</i></span>. Размерность нулевого подпространства <span class=\"m\">{0}</span> равна <span class=\"m\">0</span>.</p>\n      <p><strong>Рангом системы векторов</strong> <span class=\"m\"><i>A</i> = {<i>a</i><sub>1</sub>, …, <i>a</i><sub><i>k</i></sub>} ⊂ ℝ<sup><i>n</i></sup></span> называется размерность её линейной оболочки: <span class=\"m\"><i>r</i>(<i>A</i>) = rank(<i>A</i>) = dim ⟨<i>a</i><sub>1</sub>, …, <i>a</i><sub><i>k</i></sub>⟩</span>.</p>",
+      "criteria": [
+        "dim V — число векторов в базисе, dim {0} = 0",
+        "Ранг системы векторов — размерность её линейной оболочки"
+      ],
+      "examNote": ""
+    },
+    {
+      "id": "m8_matrix_rank_defs",
+      "module": 8,
+      "type": "def",
+      "badge": "нов. стр. 8–9",
+      "title": "Ранг матрицы по строкам, столбцам и минорам",
+      "prompt": "Дайте определения ранга матрицы по строкам r_г(A), по столбцам r_в(A) и по минорам r_м(A).",
+      "hints": "Размерность пространства строк/столбцов (макс. число л.н. строк/столбцов) и наибольший порядок ненулевого минора.",
+      "answerFormat": "html",
+      "answerHtml": "<p>Пусть <span class=\"m\"><i>A</i> ∈ <i>M</i><sub><i>m</i>×<i>n</i></sub>(<i>P</i>)</span>:</p>\n      <ul class=\"ans-list\">\n        <li><strong>Ранг по строкам</strong> <span class=\"m\"><i>r</i><sub>г</sub>(<i>A</i>) = dim <i>V</i><sub>г</sub>(<i>A</i>) = dim ⟨<i>A</i><sup>1</sup>, …, <i>A</i><sup><i>m</i></sup>⟩</span> — максимальное число линейно независимых строк матрицы <span class=\"m\"><i>A</i></span>.</li>\n        <li><strong>Ранг по столбцам</strong> <span class=\"m\"><i>r</i><sub>в</sub>(<i>A</i>) = dim <i>V</i><sub>в</sub>(<i>A</i>) = dim ⟨<i>A</i><sub>1</sub>, …, <i>A</i><sub><i>n</i></sub>⟩</span> — максимальное число линейно независимых столбцов матрицы <span class=\"m\"><i>A</i></span>.</li>\n        <li><strong>Ранг по минорам</strong> <span class=\"m\"><i>r</i><sub>м</sub>(<i>A</i>)</span> — наибольший порядок ненулевого минора матрицы <span class=\"m\"><i>A</i></span>.</li>\n      </ul>",
+      "criteria": [
+        "Определены r_г(A) (строки) и r_в(A) (столбцы)",
+        "Определён r_м(A) как наибольший порядок ненулевого минора"
+      ],
+      "examNote": ""
+    },
+    {
+      "id": "m8_rank_eq_thm",
+      "module": 8,
+      "type": "thm",
+      "badge": "нов. стр. 9",
+      "title": "Теорема о ранге матрицы и следствие об определителе",
+      "prompt": "Сформулируйте теорему о совпадении рангов матрицы и следствие для квадратной матрицы.",
+      "hints": "r_г(A) = r_в(A) = r_м(A) = r(A); для квадратной: det A = 0 ⇔ строки (столбцы) л.з.",
+      "answerFormat": "html",
+      "answerHtml": "<p><strong>Теорема:</strong> Для любой матрицы <span class=\"m\"><i>A</i> ∈ <i>M</i><sub><i>m</i>×<i>n</i></sub>(ℝ)</span> выполняется <span class=\"m\"><i>r</i><sub>г</sub>(<i>A</i>) = <i>r</i><sub>в</sub>(<i>A</i>) = <i>r</i><sub>м</sub>(<i>A</i>)</span>. Это общее число называется <strong>рангом матрицы</strong> <span class=\"m\"><i>r</i>(<i>A</i>)</span>.</p>\n      <p><strong>Следствие:</strong> Пусть <span class=\"m\"><i>A</i> ∈ <i>M</i><sub><i>n</i></sub>(ℝ)</span>. Тогда <span class=\"m\">det <i>A</i> = 0 ⇔</span> столбцы (строки) матрицы <span class=\"m\"><i>A</i></span> линейно зависимы.</p>",
+      "proofSimple": true,
+      "proofHtml": "<p><strong>Доказательство следствия:</strong></p>\n      <p>(⇒) Если <span class=\"m\">det <i>A</i> = 0</span>, то минор порядка <span class=\"m\"><i>n</i></span> равен 0, значит <span class=\"m\"><i>r</i><sub>м</sub>(<i>A</i>) ≠ <i>n</i></span>. Так как <span class=\"m\"><i>r</i><sub>г</sub>(<i>A</i>) = <i>r</i><sub>в</sub>(<i>A</i>) = <i>r</i><sub>м</sub>(<i>A</i>) &lt; <i>n</i></span>, столбцы (и строки) линейно зависимы.</p>\n      <p>(⇐) Если столбцы (строки) линейно зависимы, то <span class=\"m\"><i>r</i><sub>в</sub>(<i>A</i>) &lt; <i>n</i></span> (или <span class=\"m\"><i>r</i><sub>г</sub>(<i>A</i>) &lt; <i>n</i></span>), откуда <span class=\"m\"><i>r</i><sub>м</sub>(<i>A</i>) &lt; <i>n</i></span>, следовательно <span class=\"m\">det <i>A</i> = 0</span>.</p>",
+      "criteria": [
+        "Сформулировано равенство r_г(A) = r_в(A) = r_м(A)",
+        "Сформулировано следствие: det A = 0 ⇔ строки/столбцы линейно зависимы"
+      ],
+      "examNote": ""
+    },
+    {
+      "id": "m8_kronecker",
+      "module": 8,
+      "type": "thm",
+      "badge": "нов. стр. 10–11",
+      "title": "Теорема Кронекера–Капелли",
+      "prompt": "Сформулируйте теорему Кронекера–Капелли о совместности СЛУ.",
+      "hints": "Есть в списке примеров демобилета! СЛУ совместна ⇔ r(A) = r(A | B).",
+      "answerFormat": "html",
+      "answerHtml": "<p>Система линейных уравнений с матрицей коэффициентов <span class=\"m\"><i>A</i></span> и расширенной матрицей <span class=\"m\">(<i>A</i> | <i>B</i>)</span> <strong>совместна тогда и только тогда</strong>, когда ранг матрицы системы равен рангу расширенной матрицы:</p>\n      <div class=\"mb\"><span class=\"m\">СЛУ совместна &nbsp;⇔&nbsp; <i>r</i>(<i>A</i>) = <i>r</i>(<i>A</i> | <i>B</i>)</span>.</div>",
+      "proofSimple": false,
+      "proofHtml": "<p>Запишем СЛУ в векторном виде: <span class=\"m\"><i>A</i><sub>1</sub><i>x</i><sub>1</sub> + … + <i>A</i><sub><i>n</i></sub><i>x</i><sub><i>n</i></sub> = <i>B</i></span>, где <span class=\"m\"><i>A</i><sub><i>j</i></sub></span> — столбцы <span class=\"m\"><i>A</i></span>. Система совместна <span class=\"m\">⇔ <i>B</i> ∈ <i>V</i><sub>в</sub>(<i>A</i>) = ⟨<i>A</i><sub>1</sub>, …, <i>A</i><sub><i>n</i></sub>⟩</span>.</p>\n      <p><strong>(⇒)</strong> Если система совместна, то <span class=\"m\"><i>B</i> ∈ ⟨<i>A</i><sub>1</sub>, …, <i>A</i><sub><i>n</i></sub>⟩</span>, поэтому <span class=\"m\">⟨<i>A</i><sub>1</sub>, …, <i>A</i><sub><i>n</i></sub>⟩ = ⟨<i>A</i><sub>1</sub>, …, <i>A</i><sub><i>n</i></sub>, <i>B</i>⟩</span>, значит их размерности равны: <span class=\"m\"><i>r</i>(<i>A</i>) = <i>r</i>(<i>A</i> | <i>B</i>)</span>.</p>\n      <p><strong>(⇐)</strong> Пусть <span class=\"m\"><i>r</i>(<i>A</i>) = <i>r</i>(<i>A</i> | <i>B</i>) = <i>r</i></span>. Тогда в <span class=\"m\"><i>A</i></span> есть <span class=\"m\"><i>r</i></span> линейно независимых столбцов <span class=\"m\"><i>A</i><sub><i>i</i>₁</sub>, …, <i>A</i><sub><i>i</i>ᵣ</sub></span>, которые образуют базис и в <span class=\"m\">⟨<i>A</i><sub>1</sub>, …, <i>A</i><sub><i>n</i></sub>⟩</span>, и в <span class=\"m\">⟨<i>A</i><sub>1</sub>, …, <i>A</i><sub><i>n</i></sub>, <i>B</i>⟩</span> (так как их размерности равны <span class=\"m\"><i>r</i></span>). Значит <span class=\"m\"><i>B</i></span> раскладывается по ним, то есть <span class=\"m\"><i>B</i> ∈ <i>V</i><sub>в</sub>(<i>A</i>)</span> и система совместна.</p>",
+      "criteria": [
+        "Упомянуты матрица системы A и расширенная матрица (A | B)",
+        "Сформулировано «тогда и только тогда» (⇔): r(A) = r(A | B)"
+      ],
+      "examNote": "Эта теорема есть прямо в списке примеров демобилета!"
+    },
+    {
+      "id": "m8_rank_prod",
+      "module": 8,
+      "type": "thm",
+      "badge": "нов. стр. 12, 19–20",
+      "title": "Теорема о ранге произведения матриц и следствие",
+      "prompt": "Сформулируйте теорему о ранге произведения матриц AB и следствие об умножении на невырожденную матрицу.",
+      "hints": "r(AB) ≤ min{r(A), r(B)}; умножение на невырожденную матрицу не меняет ранг.",
+      "answerFormat": "html",
+      "answerHtml": "<p><strong>Теорема:</strong> Пусть <span class=\"m\"><i>A</i> ∈ <i>M</i><sub><i>m</i>×<i>n</i></sub>(<i>P</i>)</span>, <span class=\"m\"><i>B</i> ∈ <i>M</i><sub><i>n</i>×<i>t</i></sub>(<i>P</i>)</span>. Тогда:</p>\n      <div class=\"mb\"><span class=\"m\"><i>r</i>(<i>AB</i>) ≤ min{<i>r</i>(<i>A</i>), <i>r</i>(<i>B</i>)}</span>.</div>\n      <p><strong>Следствие:</strong> Если <span class=\"m\"><i>C</i> ∈ <i>GL</i><sub><i>m</i></sub>(<i>P</i>)</span> (<span class=\"m\">det <i>C</i> ≠ 0</span>) и <span class=\"m\"><i>D</i> ∈ <i>GL</i><sub><i>n</i></sub>(<i>P</i>)</span> (<span class=\"m\">det <i>D</i> ≠ 0</span>), то <span class=\"m\"><i>r</i>(<i>CA</i>) = <i>r</i>(<i>A</i>)</span> и <span class=\"m\"><i>r</i>(<i>AD</i>) = <i>r</i>(<i>A</i>)</span>.</p>",
+      "proofSimple": true,
+      "proofHtml": "<p><strong>Доказательство следствия (очень простое):</strong> По теореме <span class=\"m\"><i>r</i>(<i>CA</i>) ≤ min{<i>r</i>(<i>C</i>), <i>r</i>(<i>A</i>)} ≤ <i>r</i>(<i>A</i>)</span>. С другой стороны, <span class=\"m\"><i>A</i> = <i>C</i><sup>−1</sup>(<i>CA</i>)</span>, поэтому <span class=\"m\"><i>r</i>(<i>A</i>) ≤ min{<i>r</i>(<i>C</i><sup>−1</sup>), <i>r</i>(<i>CA</i>)} ≤ <i>r</i>(<i>CA</i>)</span>. Из двух неравенств следует <span class=\"m\"><i>r</i>(<i>CA</i>) = <i>r</i>(<i>A</i>)</span>. Аналогично для <span class=\"m\"><i>AD</i></span>.</p>",
+      "criteria": [
+        "Указано неравенство r(AB) ≤ min{r(A), r(B)}",
+        "Указано следствие: умножение на невырожденную матрицу сохраняет ранг"
+      ],
+      "examNote": ""
+    },
+    {
+      "id": "m9_lin_map_def",
+      "module": 9,
+      "type": "def",
+      "badge": "нов. стр. 13",
+      "title": "Линейное отображение арифметических пространств",
+      "prompt": "Дайте определение линейного отображения φ: ℝⁿ → ℝᵐ.",
+      "hints": "Два свойства: аддитивность φ(x + y) = φ(x) + φ(y) и однородность φ(αx) = αφ(x).",
+      "answerFormat": "html",
+      "answerHtml": "<p>Отображение <span class=\"m\">φ: ℝ<sup><i>n</i></sup> → ℝ<sup><i>m</i></sup></span> называется <strong>линейным</strong>, если выполняются два условия:</p>\n      <ul class=\"ans-list\">\n        <li><span class=\"m\">φ(<i>x</i> + <i>y</i>) = φ(<i>x</i>) + φ(<i>y</i>)</span> для любых <span class=\"m\"><i>x</i>, <i>y</i> ∈ ℝ<sup><i>n</i></sup></span>;</li>\n        <li><span class=\"m\">φ(α<i>x</i>) = α φ(<i>x</i>)</span> для любого <span class=\"m\">α ∈ ℝ</span> и любого <span class=\"m\"><i>x</i> ∈ ℝ<sup><i>n</i></sup></span>.</li>\n      </ul>",
+      "criteria": [
+        "Указана аддитивность: φ(x + y) = φ(x) + φ(y)",
+        "Указана однородность: φ(αx) = αφ(x)"
+      ],
+      "examNote": ""
+    },
+    {
+      "id": "m9_ker_im_def",
+      "module": 9,
+      "type": "def",
+      "badge": "нов. стр. 14",
+      "title": "Ядро и образ линейного отображения",
+      "prompt": "Дайте определения ядра ker φ и образа Im φ линейного отображения φ: ℝⁿ → ℝᵐ.",
+      "hints": "В лекции помечено «Выучить наизусть!». ker φ = {x ∈ ℝⁿ | φ(x) = 0}, Im φ = {y ∈ ℝᵐ | ∃x ∈ ℝⁿ: φ(x) = y}.",
+      "answerFormat": "html",
+      "answerHtml": "<p>Пусть <span class=\"m\">φ: ℝ<sup><i>n</i></sup> → ℝ<sup><i>m</i></sup></span> — линейное отображение.</p>\n      <ul class=\"ans-list\">\n        <li><strong>Ядром</strong> линейного отображения <span class=\"m\">φ</span> называется множество <span class=\"m\">ker φ = {<i>x</i> ∈ ℝ<sup><i>n</i></sup> | φ(<i>x</i>) = 0}</span>.</li>\n        <li><strong>Образом</strong> линейного отображения <span class=\"m\">φ</span> называется множество <span class=\"m\">Im φ = {<i>y</i> ∈ ℝ<sup><i>m</i></sup> | ∃<i>x</i> ∈ ℝ<sup><i>n</i></sup>: φ(<i>x</i>) = <i>y</i>}</span>.</li>\n      </ul>",
+      "criteria": [
+        "ker φ ⊂ ℝⁿ — векторы, переходящие в ноль",
+        "Im φ ⊂ ℝᵐ — все значения φ(x)"
+      ],
+      "examNote": "В конспекте отдельно помечено: «Выучить наизусть!»"
+    },
+    {
+      "id": "m9_ker_im_subspace",
+      "module": 9,
+      "type": "thm",
+      "badge": "нов. стр. 15–16",
+      "title": "Предложение о подпространствах ker φ и Im φ",
+      "prompt": "Сформулируйте предложение о том, чем являются ker φ и Im φ.",
+      "hints": "ker φ — подпространство в ℝⁿ, Im φ — подпространство в ℝᵐ.",
+      "answerFormat": "html",
+      "answerHtml": "<p>Пусть <span class=\"m\">φ: ℝ<sup><i>n</i></sup> → ℝ<sup><i>m</i></sup></span> — линейное отображение. Тогда:</p>\n      <ul class=\"ans-list\">\n        <li><span class=\"m\">ker φ ⊂ ℝ<sup><i>n</i></sup></span> — подпространство в <span class=\"m\">ℝ<sup><i>n</i></sup></span>;</li>\n        <li><span class=\"m\">Im φ ⊂ ℝ<sup><i>m</i></sup></span> — подпространство в <span class=\"m\">ℝ<sup><i>m</i></sup></span>.</li>\n      </ul>",
+      "proofSimple": true,
+      "proofHtml": "<p><strong>1) Для ker φ:</strong> Если <span class=\"m\"><i>a</i>, <i>b</i> ∈ ker φ</span>, то <span class=\"m\">φ(<i>a</i> + <i>b</i>) = φ(<i>a</i>) + φ(<i>b</i>) = 0 + 0 = 0 ⇒ <i>a</i> + <i>b</i> ∈ ker φ</span>. Если <span class=\"m\"><i>a</i> ∈ ker φ, α ∈ ℝ</span>, то <span class=\"m\">φ(α<i>a</i>) = αφ(<i>a</i>) = α·0 = 0 ⇒ α<i>a</i> ∈ ker φ</span>.</p>\n      <p><strong>2) Для Im φ:</strong> Если <span class=\"m\"><i>c</i>, <i>d</i> ∈ Im φ</span>, то <span class=\"m\">∃<i>a</i>, <i>b</i> ∈ ℝ<sup><i>n</i></sup>: φ(<i>a</i>) = <i>c</i>, φ(<i>b</i>) = <i>d</i></span>, откуда <span class=\"m\"><i>c</i> + <i>d</i> = φ(<i>a</i> + <i>b</i>) ∈ Im φ</span>. Для <span class=\"m\">α ∈ ℝ</span>: <span class=\"m\">α<i>c</i> = αφ(<i>a</i>) = φ(α<i>a</i>) ∈ Im φ</span>.</p>",
+      "criteria": [
+        "ker φ — подпространство ℝⁿ",
+        "Im φ — подпространство ℝᵐ"
+      ],
+      "examNote": ""
+    },
+    {
+      "id": "m9_basis_action",
+      "module": 9,
+      "type": "thm",
+      "badge": "нов. стр. 16",
+      "title": "Задание линейного отображения действием на базис",
+      "prompt": "Сформулируйте теорему о задании линейного отображения его действием на базисные векторы.",
+      "hints": "Если известны образы φ(e₁), …, φ(eₙ) базиса ℝⁿ, то φ(x) однозначно определяется для любого x ∈ ℝⁿ.",
+      "answerFormat": "html",
+      "answerHtml": "<p>Линейное отображение <span class=\"m\">φ: ℝ<sup><i>n</i></sup> → ℝ<sup><i>m</i></sup></span> однозначно задаётся своим действием на базисные векторы <span class=\"m\">ℝ<sup><i>n</i></sup></span>: если <span class=\"m\">{<i>e</i><sub>1</sub>, …, <i>e</i><sub><i>n</i></sub>}</span> — базис <span class=\"m\">ℝ<sup><i>n</i></sup></span> и известны векторы <span class=\"m\"><i>a</i><sub><i>i</i></sub> = φ(<i>e</i><sub><i>i</i></sub>) ∈ ℝ<sup><i>m</i></sup></span> (<span class=\"m\"><i>i</i> = 1…<i>n</i></span>), то однозначно известно <span class=\"m\">φ(<i>x</i>)</span> для любого <span class=\"m\"><i>x</i> ∈ ℝ<sup><i>n</i></sup></span>.</p>",
+      "proofSimple": true,
+      "proofHtml": "<p>Любой вектор <span class=\"m\"><i>x</i> ∈ ℝ<sup><i>n</i></sup></span> раскладывается по базису: <span class=\"m\"><i>x</i> = <i>x</i><sub>1</sub><i>e</i><sub>1</sub> + … + <i>x</i><sub><i>n</i></sub><i>e</i><sub><i>n</i></sub></span>. В силу линейности <span class=\"m\">φ</span>:</p>\n      <div class=\"mb\"><span class=\"m\">φ(<i>x</i>) = φ(<i>x</i><sub>1</sub><i>e</i><sub>1</sub> + … + <i>x</i><sub><i>n</i></sub><i>e</i><sub><i>n</i></sub>) = <i>x</i><sub>1</sub>φ(<i>e</i><sub>1</sub>) + … + <i>x</i><sub><i>n</i></sub>φ(<i>e</i><sub><i>n</i></sub>) = <i>x</i><sub>1</sub><i>a</i><sub>1</sub> + … + <i>x</i><sub><i>n</i></sub><i>a</i><sub><i>n</i></sub></span>.</div>",
+      "criteria": [
+        "Упомянут базис {e₁, …, eₙ} пространства ℝⁿ",
+        "Указано, что знание φ(eᵢ) определяет φ(x) для всех x ∈ ℝⁿ"
+      ],
+      "examNote": ""
+    },
+    {
+      "id": "m9_lin_map_matrix_bij",
+      "module": 9,
+      "type": "thm",
+      "badge": "нов. стр. 21–23",
+      "title": "Соответствие между линейными отображениями и матрицами",
+      "prompt": "Сформулируйте теорему о взаимно однозначном соответствии между линейными отображениями и матрицами.",
+      "hints": "При фиксированных базисах ℝⁿ и ℝᵐ; столбцы матрицы A — координаты образов базисных векторов φ(eⱼ).",
+      "answerFormat": "html",
+      "answerHtml": "<p>При фиксированных базисах пространств <span class=\"m\">ℝ<sup><i>n</i></sup></span> и <span class=\"m\">ℝ<sup><i>m</i></sup></span> существует <strong>взаимно однозначное соответствие</strong> между линейными отображениями <span class=\"m\">φ: ℝ<sup><i>n</i></sup> → ℝ<sup><i>m</i></sup></span> и матрицами <span class=\"m\"><i>A</i> ∈ <i>M</i><sub><i>m</i>×<i>n</i></sub>(ℝ)</span>.</p>\n      <p>При этом сумме <span class=\"m\">φ + ψ</span> соответствует <span class=\"m\"><i>A</i> + <i>B</i></span>, умножению <span class=\"m\">αφ</span> — <span class=\"m\">α<i>A</i></span>, композиции <span class=\"m\">ψ ∘ φ</span> — произведение <span class=\"m\"><i>BA</i></span>.</p>",
+      "proofSimple": false,
+      "proofHtml": "<p>Каждой матрице <span class=\"m\"><i>A</i></span> со столбцами <span class=\"m\"><i>A</i><sub>1</sub>, …, <i>A</i><sub><i>n</i></sub></span> сопоставляется линейное отображение <span class=\"m\">φ<sub><i>A</i></sub>(<i>x</i>) = <i>x</i><sub>1</sub><i>A</i><sub>1</sub> + … + <i>x</i><sub><i>n</i></sub><i>A</i><sub><i>n</i></sub></span>. Обратно, для линейного <span class=\"m\">φ</span> разложим <span class=\"m\">φ(<i>e</i><sub><i>j</i></sub>) = ∑<sub><i>i</i>=1..<i>m</i></sub> <i>a</i><sub><i>ij</i></sub><i>f</i><sub><i>i</i></sub></span> и запишем коэффициенты <strong>в столбцы</strong> матрицы <span class=\"m\"><i>A</i></span>; тогда <span class=\"m\">φ = φ<sub><i>A</i></sub></span>. Равенство <span class=\"m\">φ<sub><i>A</i></sub> = φ<sub><i>B</i></sub></span> равносильно совпадению образов базисных векторов, то есть <span class=\"m\"><i>A</i> = <i>B</i></span>.</p>",
+      "criteria": [
+        "Указано условие: при фиксированных базисах ℝⁿ и ℝᵐ",
+        "Взаимно однозначное соответствие с матрицами M_{m×n}(ℝ)"
+      ],
+      "examNote": ""
     }
   ],
   "fixes": [

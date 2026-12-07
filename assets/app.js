@@ -337,6 +337,21 @@
     return { total: items.length, green, yellow, red, unseen, avg, ratedCount, starred, byLvl };
   }
 
+  function renderProofBlock(item) {
+    if (!item.proofHtml) return "";
+    const simpleBadge = item.proofSimple
+      ? `<span class="proof-simple-badge">Простое доказательство — стоит присмотреться и выучить</span>`
+      : "";
+    return `
+      <details class="proof-details">
+        <summary class="proof-summary">
+          <span>Доказательство</span>
+          ${simpleBadge}
+        </summary>
+        <div class="proof-body">${item.proofHtml}</div>
+      </details>`;
+  }
+
   function renderItemAnswer(item, opts = {}) {
     if (item.answerFormat === "markdown" && item.answerMd) {
       return window.SessionMarkdown.renderMarkdown(item.answerMd, {
@@ -345,7 +360,9 @@
         hideCode: !!opts.hideCode
       });
     }
-    return item.answerHtml || "";
+    const base = item.answerHtml || "";
+    const proof = opts.hideProofs ? "" : renderProofBlock(item);
+    return base + proof;
   }
 
   // ===== URL HASH ROUTING =====
