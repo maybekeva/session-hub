@@ -725,7 +725,7 @@
 
   function buildRefTabHtml(sub, data) {
     const typesPresent = [...new Set(data.items.map(x => x.type))];
-    const hasProofs = data.items.some(x => x.hasProofs);
+    const hasProofs = data.items.some(x => x.hasProofs || !!x.proofHtml);
     const hasCode = data.items.some(x => x.hasCode);
     const filtered = getFilteredItems(sub, data);
 

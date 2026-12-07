@@ -540,7 +540,9 @@
         "Указано ключевое условие Δ ≠ 0 и слово «ЕДИНСТВЕННОЕ решение»",
         "Верно сформулировано следствие для однородной системы"
       ],
-      "examNote": ""
+      "examNote": "",
+      "proofSimple": false,
+      "proofHtml": "<p>Запишем систему в виде <span class=\"m\">∑<sub><i>k</i>=1..<i>n</i></sub> <i>a</i><sub><i>ik</i></sub><i>x</i><sub><i>k</i></sub> = <i>b</i><sub><i>i</i></sub></span> (<span class=\"m\"><i>i</i> = <span class=\"ov\">1, <i>n</i></span></span>). Зафиксируем произвольный индекс <span class=\"m\"><i>j</i> ∈ {1, …, <i>n</i>}</span>. Умножим <span class=\"m\"><i>i</i></span>-е уравнение на алгебраическое дополнение <span class=\"m\"><i>A</i><sub><i>ij</i></sub></span> к элементу <span class=\"m\"><i>a</i><sub><i>ij</i></sub></span> в матрице <span class=\"m\"><i>A</i></span> и сложим все <span class=\"m\"><i>n</i></span> уравнений:</p>\n      <div class=\"mb\">∑<sub><i>i</i>=1..<i>n</i></sub> <i>A</i><sub><i>ij</i></sub> ∑<sub><i>k</i>=1..<i>n</i></sub> <i>a</i><sub><i>ik</i></sub><i>x</i><sub><i>k</i></sub> = ∑<sub><i>i</i>=1..<i>n</i></sub> <i>b</i><sub><i>i</i></sub><i>A</i><sub><i>ij</i></sub>.</div>\n      <p>Меняя порядок суммирования слева: <span class=\"m\">∑<sub><i>k</i>=1..<i>n</i></sub> <i>x</i><sub><i>k</i></sub> (∑<sub><i>i</i>=1..<i>n</i></sub> <i>a</i><sub><i>ik</i></sub><i>A</i><sub><i>ij</i></sub>)</span>. По лемме об умножении на свои и чужие алгебраические дополнения: при <span class=\"m\"><i>k</i> = <i>j</i></span> сумма равна <span class=\"m\">det <i>A</i> = Δ</span>, а при <span class=\"m\"><i>k</i> ≠ <i>j</i></span> сумма равна <span class=\"m\">0</span>. Справа стоит разложение определителя <span class=\"m\">Δ<sub><i>j</i></sub></span> по <span class=\"m\"><i>j</i></span>-му столбцу. Получаем <span class=\"m\">Δ · <i>x</i><sub><i>j</i></sub> = Δ<sub><i>j</i></sub></span>.</p>\n      <p>Так как <span class=\"m\">Δ ≠ 0</span>, отсюда однозначно следует <span class=\"m\"><i>x</i><sub><i>j</i></sub> = Δ<sub><i>j</i></sub> / Δ</span> (<span class=\"m\"><i>j</i> = <span class=\"ov\">1, <i>n</i></span></span>) — единственность доказана. Подстановкой проверяется, что найденный набор действительно удовлетворяет всем уравнениям системы (существование).</p>"
     },
     {
       "id": "m5_add_sc",
@@ -658,7 +660,9 @@
         "Указано A ∈ Mₙ(P)",
         "Указана оговорка «если она существует» и вывод «единственна»"
       ],
-      "examNote": ""
+      "examNote": "",
+      "proofSimple": true,
+      "proofHtml": "<p>Пусть <span class=\"m\"><i>B</i></span> и <span class=\"m\"><i>C</i></span> — две обратные матрицы к <span class=\"m\"><i>A</i></span>, то есть <span class=\"m\"><i>AB</i> = <i>BA</i> = <i>E</i></span> и <span class=\"m\"><i>AC</i> = <i>CA</i> = <i>E</i></span>. Тогда в силу ассоциативности умножения матриц:</p>\n      <div class=\"mb\"><i>B</i> = <i>B</i> · <i>E</i> = <i>B</i> · (<i>A</i><i>C</i>) = (<i>B</i><i>A</i>) · <i>C</i> = <i>E</i> · <i>C</i> = <i>C</i>.</div>"
     },
     {
       "id": "m5_inv_thm1",
@@ -691,7 +695,9 @@
         "Указаны условия A, B ∈ Mₙ(P) и невырожденность (det A ≠ 0, det B ≠ 0)",
         "Правильный обратный порядок множителей: B⁻¹A⁻¹"
       ],
-      "examNote": ""
+      "examNote": "",
+      "proofSimple": true,
+      "proofHtml": "<p>По теореме 1 матрицы <span class=\"m\"><i>A</i><sup>−1</sup></span> и <span class=\"m\"><i>B</i><sup>−1</sup></span> существуют. Проверим определение обратной матрицы для <span class=\"m\"><i>B</i><sup>−1</sup><i>A</i><sup>−1</sup></span>:</p>\n      <div class=\"mb\">(<i>AB</i>)(<i>B</i><sup>−1</sup><i>A</i><sup>−1</sup>) = <i>A</i>(<i>BB</i><sup>−1</sup>)<i>A</i><sup>−1</sup> = <i>AEA</i><sup>−1</sup> = <i>AA</i><sup>−1</sup> = <i>E</i>,</div>\n      <div class=\"mb\">(<i>B</i><sup>−1</sup><i>A</i><sup>−1</sup>)(<i>AB</i>) = <i>B</i><sup>−1</sup>(<i>A</i><sup>−1</sup><i>A</i>)<i>B</i> = <i>B</i><sup>−1</sup><i>EB</i> = <i>B</i><sup>−1</sup><i>B</i> = <i>E</i>.</div>\n      <p>В силу единственности обратной матрицы <span class=\"m\">(<i>AB</i>)<sup>−1</sup> = <i>B</i><sup>−1</sup><i>A</i><sup>−1</sup></span>.</p>"
     },
     {
       "id": "m5_gln",
@@ -793,7 +799,9 @@
         "Сформулировано Предложение (не «предположение»!), что это подпространство в Pⁿ",
         "Дано название «линейная оболочка» и обозначения"
       ],
-      "examNote": ""
+      "examNote": "",
+      "proofSimple": true,
+      "proofHtml": "<p>Множество <span class=\"m\">⟨<i>a</i><sub>1</sub>, …, <i>a</i><sub><i>k</i></sub>⟩ ≠ ∅</span> (содержит хотя бы <span class=\"m\">0 = 0·<i>a</i><sub>1</sub> + … + 0·<i>a</i><sub><i>k</i></sub></span>). Пусть <span class=\"m\"><i>u</i> = ∑ α<sub><i>i</i></sub><i>a</i><sub><i>i</i></sub></span> и <span class=\"m\"><i>v</i> = ∑ β<sub><i>i</i></sub><i>a</i><sub><i>i</i></sub></span> из оболочки, <span class=\"m\">λ ∈ <i>P</i></span>. Тогда:</p>\n      <ul class=\"ans-list\">\n        <li><span class=\"m\"><i>u</i> + <i>v</i> = ∑ (α<sub><i>i</i></sub> + β<sub><i>i</i></sub>)<i>a</i><sub><i>i</i></sub> ∈ ⟨<i>a</i><sub>1</sub>, …, <i>a</i><sub><i>k</i></sub>⟩</span>;</li>\n        <li><span class=\"m\">λ<i>u</i> = ∑ (λα<sub><i>i</i></sub>)<i>a</i><sub><i>i</i></sub> ∈ ⟨<i>a</i><sub>1</sub>, …, <i>a</i><sub><i>k</i></sub>⟩</span>.</li>\n      </ul>\n      <p>Обе аксиомы подпространства выполнены.</p>"
     },
     {
       "id": "m7_ld_li",
@@ -862,7 +870,9 @@
         "Сформулирована именно равносильность (⇔)",
         "Присутствуют оба ключевых слова: «для любого v ∈ V» и «ЕДИНСТВЕННЫМ ОБРАЗОМ»"
       ],
-      "examNote": ""
+      "examNote": "",
+      "proofSimple": true,
+      "proofHtml": "<p><strong>(⇒)</strong> Пусть <span class=\"m\">{<i>a</i><sub>1</sub>, …, <i>a</i><sub><i>k</i></sub>}</span> — базис <span class=\"m\"><i>V</i></span>. По определению базиса любой <span class=\"m\"><i>v</i> ∈ <i>V</i></span> раскладывается по ним. Предположим, разложение не единственно: <span class=\"m\"><i>v</i> = ∑ α<sub><i>i</i></sub><i>a</i><sub><i>i</i></sub> = ∑ β<sub><i>i</i></sub><i>a</i><sub><i>i</i></sub></span>, где <span class=\"m\">(α<sub>1</sub>, …, α<sub><i>k</i></sub>) ≠ (β<sub>1</sub>, …, β<sub><i>k</i></sub>)</span>. Вычитая, получим <span class=\"m\">∑ (α<sub><i>i</i></sub> − β<sub><i>i</i></sub>)<i>a</i><sub><i>i</i></sub> = 0</span> с ненулевым набором коэффициентов — противоречие с линейной независимостью базиса.</p>\n      <p><strong>(⇐)</strong> Пусть разложение единственно для любого <span class=\"m\"><i>v</i> ∈ <i>V</i></span>. Второе условие базиса уже выполнено. Проверим линейную независимость: если <span class=\"m\">β<sub>1</sub><i>a</i><sub>1</sub> + … + β<sub><i>k</i></sub><i>a</i><sub><i>k</i></sub> = 0</span>, то с другой стороны <span class=\"m\">0 = 0·<i>a</i><sub>1</sub> + … + 0·<i>a</i><sub><i>k</i></sub></span>. В силу единственности разложения нулевого вектора все <span class=\"m\">β<sub><i>i</i></sub> = 0</span>, значит система линейно независима.</p>"
     },
     {
       "id": "m7_coords",
@@ -890,66 +900,16 @@
       "prompt": "Сформулируйте последнюю теорему из лекций — о линейно независимой системе векторов в подпространстве с базисом.",
       "hints": "V ⊆ ℝⁿ, V ≠ ∅, {a₁,…,aₖ} — базис V, {b₁,…,bₛ} ⊆ V — л.н. ⇒ s ≤ k.",
       "answerFormat": "html",
-      "answerHtml": "<p><strong>Теорема (о линейно независимой системе векторов):</strong> Пусть <span class=\"m\"><i>V</i> ⊆ ℝ<sup><i>n</i></sup></span> (<span class=\"m\"><i>V</i> ≠ ∅</span>) — линейное подпространство, <span class=\"m\">{<i>a</i><sub>1</sub>, <i>a</i><sub>2</sub>, …, <i>a</i><sub><i>k</i></sub>}</span> — базис <span class=\"m\"><i>V</i></span>, а <span class=\"m\">{<i>b</i><sub>1</sub>, <i>b</i><sub>2</sub>, …, <i>b</i><sub><i>s</i></sub>} ⊆ <i>V</i></span> — линейно независимая система векторов из <span class=\"m\"><i>V</i></span>. Тогда:</p>\n      <div class=\"mb\"><i>s</i> ≤ <i>k</i>.</div>",
+      "answerHtml": "<p><strong>Теорема (о линейно независимой системе векторов):</strong> Пусть <span class=\"m\"><i>V</i> ⊆ ℝ<sup><i>n</i></sup></span> (<span class=\"m\"><i>V</i> ≠ ∅</span>) — линейное подпространство, <span class=\"m\">{<i>a</i><sub>1</sub>, <i>a</i><sub>2</sub>, …, <i>a</i><sub><i>k</i></sub>}</span> — базис <span class=\"m\"><i>V</i></span>, а <span class=\"m\">{<i>b</i><sub>1</sub>, <i>b</i><sub>2</sub>, …, <i>b</i><sub><i>s</i></sub>} ⊆ <i>V</i></span> — линейно независимая система векторов из <span class=\"m\"><i>V</i></span>. Тогда:</p>\n      <div class=\"mb\"><i>s</i> ≤ <i>k</i>.</div>\n      <p><strong>Следствие:</strong> Если система <span class=\"m\">{<i>a</i><sub>1</sub>, …, <i>a</i><sub><i>k</i></sub>} ⊆ ℝ<sup><i>n</i></sup></span> линейно независима, то <span class=\"m\"><i>k</i> ≤ <i>n</i></span>.</p>",
       "criteria": [
         "Указано V ⊆ ℝⁿ (НЕ V ∈ ℝⁿ!), V ≠ ∅ — подпространство",
         "Указано, что {a₁, …, aₖ} — базис V (k векторов)",
         "Указано, что {b₁, …, bₛ} — линейно независимая система векторов ИЗ V",
         "Верное неравенство s ≤ k"
       ],
-      "examNote": "⚠️ На стр. 61 в тетради написано V ∈ ℝⁿ и не уточнено bᵢ ∈ V — обязательно пиши V ⊆ ℝⁿ и b₁,…,bₛ ∈ V!"
-    },
-    {
-      "id": "m8_basis_crit",
-      "module": 8,
-      "type": "thm",
-      "badge": "нов. стр. 2–3",
-      "title": "Критерий базиса подпространства",
-      "prompt": "Сформулируйте критерий базиса подпространства V ⊂ ℝⁿ.",
-      "hints": "Единственность разложения любого вектора v ∈ V по системе {a₁, …, aₖ}.",
-      "answerFormat": "html",
-      "answerHtml": "<p>Пусть <span class=\"m\">{<i>a</i><sub>1</sub>, …, <i>a</i><sub><i>k</i></sub>}</span> — система векторов из подпространства <span class=\"m\"><i>V</i> ⊂ ℝ<sup><i>n</i></sup></span> (<span class=\"m\"><i>V</i> ≠ {0}</span>). Тогда:</p>\n      <div class=\"mb\"><span class=\"m\">{<i>a</i><sub>1</sub>, …, <i>a</i><sub><i>k</i></sub>}</span> — базис <span class=\"m\"><i>V</i></span> &nbsp;⇔&nbsp; любой вектор <span class=\"m\"><i>v</i> ∈ <i>V</i></span> представляется в виде <span class=\"m\"><i>v</i> = α<sub>1</sub><i>a</i><sub>1</sub> + … + α<sub><i>k</i></sub><i>a</i><sub><i>k</i></sub></span> (<span class=\"m\">α<sub><i>i</i></sub> ∈ ℝ</span>) <strong>единственным образом</strong>.</div>",
-      "proofSimple": true,
-      "proofHtml": "<p><strong>(⇒)</strong> Пусть <span class=\"m\">{<i>a</i><sub>1</sub>, …, <i>a</i><sub><i>k</i></sub>}</span> — базис. Разложение существует по определению базиса. Предположим, оно не единственно: <span class=\"m\"><i>v</i> = ∑ α<sub><i>i</i></sub><i>a</i><sub><i>i</i></sub> = ∑ β<sub><i>i</i></sub><i>a</i><sub><i>i</i></sub></span>, причём <span class=\"m\">(α<sub>1</sub>, …, α<sub><i>k</i></sub>) ≠ (β<sub>1</sub>, …, β<sub><i>k</i></sub>)</span>. Вычитая, получаем <span class=\"m\">∑ (α<sub><i>i</i></sub> − β<sub><i>i</i></sub>)<i>a</i><sub><i>i</i></sub> = 0</span> с ненулевым набором коэффициентов — противоречие с линейной независимостью базиса.</p>\n      <p><strong>(⇐)</strong> Пусть разложение единственно для любого <span class=\"m\"><i>v</i> ∈ <i>V</i></span>. Второе условие базиса уже выполнено. Проверим линейную независимость: если <span class=\"m\">β<sub>1</sub><i>a</i><sub>1</sub> + … + β<sub><i>k</i></sub><i>a</i><sub><i>k</i></sub> = 0</span>, то с другой стороны <span class=\"m\">0 = 0·<i>a</i><sub>1</sub> + … + 0·<i>a</i><sub><i>k</i></sub></span>. В силу единственности разложения нулевого вектора все <span class=\"m\">β<sub><i>i</i></sub> = 0</span>, значит система линейно независима.</p>",
-      "criteria": [
-        "Указано условие: система векторов из подпространства V",
-        "Сформулирована эквивалентность (⇔) с единственностью разложения каждого v ∈ V"
-      ],
-      "examNote": ""
-    },
-    {
-      "id": "m8_coords",
-      "module": 8,
-      "type": "def",
-      "badge": "нов. стр. 3",
-      "title": "Координаты вектора в базисе",
-      "prompt": "Дайте определение координат вектора v ∈ V в базисе {a₁, …, aₖ}.",
-      "hints": "Набор коэффициентов (α₁, …, αₖ) в разложении v = α₁a₁ + … + αₖaₖ.",
-      "answerFormat": "html",
-      "answerHtml": "<p>Пусть <span class=\"m\"><i>V</i> ⊂ ℝ<sup><i>n</i></sup></span> (<span class=\"m\"><i>V</i> ≠ {0}</span>), <span class=\"m\">{<i>a</i><sub>1</sub>, …, <i>a</i><sub><i>k</i></sub>}</span> — базис <span class=\"m\"><i>V</i></span>, и <span class=\"m\"><i>v</i> ∈ <i>V</i></span> разложен по базису: <span class=\"m\"><i>v</i> = α<sub>1</sub><i>a</i><sub>1</sub> + … + α<sub><i>k</i></sub><i>a</i><sub><i>k</i></sub></span> (<span class=\"m\">α<sub><i>i</i></sub> ∈ ℝ</span>).</p>\n      <p>Набор чисел <span class=\"m\">(α<sub>1</sub>, α<sub>2</sub>, …, α<sub><i>k</i></sub>)</span> называется <strong>координатами вектора <span class=\"m\"><i>v</i></span> в базисе <span class=\"m\">{<i>a</i><sub>1</sub>, …, <i>a</i><sub><i>k</i></sub>}</span></strong>.</p>",
-      "criteria": [
-        "Указано разложение вектора по базису",
-        "Координаты — это упорядоченный набор коэффициентов (α₁, …, αₖ)"
-      ],
-      "examNote": ""
-    },
-    {
-      "id": "m8_lin_indep_thm",
-      "module": 8,
-      "type": "thm",
-      "badge": "нов. стр. 4–5",
-      "title": "Теорема о линейно независимой системе векторов",
-      "prompt": "Сформулируйте теорему о числе векторов в линейно независимой системе и следствие для ℝⁿ.",
-      "hints": "Если в V есть базис из k векторов, а {b₁, …, bₛ} — л.н., то s ≤ k.",
-      "answerFormat": "html",
-      "answerHtml": "<p>Пусть <span class=\"m\"><i>V</i> ⊂ ℝ<sup><i>n</i></sup></span> (<span class=\"m\"><i>V</i> ≠ {0}</span>), <span class=\"m\">{<i>a</i><sub>1</sub>, …, <i>a</i><sub><i>k</i></sub>}</span> — базис <span class=\"m\"><i>V</i></span>, а система <span class=\"m\">{<i>b</i><sub>1</sub>, …, <i>b</i><sub><i>s</i></sub>} ⊂ <i>V</i></span> линейно независима. Тогда <span class=\"m\"><i>s</i> ≤ <i>k</i></span>.</p>\n      <p><strong>Следствие:</strong> Если <span class=\"m\">{<i>a</i><sub>1</sub>, …, <i>a</i><sub><i>k</i></sub>} ⊂ ℝ<sup><i>n</i></sup></span> линейно независима, то <span class=\"m\"><i>k</i> ≤ <i>n</i></span>.</p>",
+      "examNote": "⚠️ На стр. 61 в тетради написано V ∈ ℝⁿ и не уточнено bᵢ ∈ V — обязательно пиши V ⊆ ℝⁿ и b₁,…,bₛ ∈ V!",
       "proofSimple": false,
-      "proofHtml": "<p>Разложим каждый вектор <span class=\"m\"><i>b</i><sub><i>j</i></sub></span> по базису: <span class=\"m\"><i>b</i><sub><i>j</i></sub> = ∑<sub><i>i</i>=1..<i>k</i></sub> α<sub><i>ij</i></sub><i>a</i><sub><i>i</i></sub></span>. Предположим, что <span class=\"m\"><i>s</i> &gt; <i>k</i></span>. Составим линейную комбинацию <span class=\"m\">λ<sub>1</sub><i>b</i><sub>1</sub> + … + λ<sub><i>s</i></sub><i>b</i><sub><i>s</i></sub> = 0</span>. Подставляя разложения и приравнивая коэффициенты при базисных <span class=\"m\"><i>a</i><sub><i>i</i></sub></span> к нулю, получаем однородную СЛУ из <span class=\"m\"><i>k</i></span> уравнений с <span class=\"m\"><i>s</i></span> неизвестными. Так как <span class=\"m\"><i>s</i> &gt; <i>k</i></span>, у неё есть ненулевое решение <span class=\"m\">(λ<sub>1</sub>⁰, …, λ<sub><i>s</i></sub>⁰) ≠ 0</span>. Получаем нетривиальную линейную комбинацию <span class=\"m\"><i>b</i><sub>1</sub>, …, <i>b</i><sub><i>s</i></sub></span>, равную нулю — противоречие с их линейной независимостью. Значит <span class=\"m\"><i>s</i> ≤ <i>k</i></span>.</p>",
-      "criteria": [
-        "Даны базис из k векторов и л.н. система из s векторов",
-        "Вывод: s ≤ k (и следствие k ≤ n для ℝⁿ)"
-      ],
-      "examNote": ""
+      "proofHtml": "<p>Разложим каждый вектор <span class=\"m\"><i>b</i><sub><i>j</i></sub></span> по базису: <span class=\"m\"><i>b</i><sub><i>j</i></sub> = ∑<sub><i>i</i>=1..<i>k</i></sub> α<sub><i>ij</i></sub><i>a</i><sub><i>i</i></sub></span>. Предположим, что <span class=\"m\"><i>s</i> &gt; <i>k</i></span>. Составим линейную комбинацию <span class=\"m\">λ<sub>1</sub><i>b</i><sub>1</sub> + … + λ<sub><i>s</i></sub><i>b</i><sub><i>s</i></sub> = 0</span>. Подставляя разложения и приравнивая коэффициенты при базисных <span class=\"m\"><i>a</i><sub><i>i</i></sub></span> к нулю (так как <span class=\"m\">{<i>a</i><sub>1</sub>, …, <i>a</i><sub><i>k</i></sub>}</span> — базис и линейно независима), получаем однородную СЛУ из <span class=\"m\"><i>k</i></span> уравнений с <span class=\"m\"><i>s</i></span> неизвестными. Так как <span class=\"m\"><i>s</i> &gt; <i>k</i></span>, по методу Гаусса у неё существует ненулевое решение <span class=\"m\">(λ<sub>1</sub>⁰, …, λ<sub><i>s</i></sub>⁰) ≠ 0</span>. Получаем нетривиальную линейную комбинацию <span class=\"m\"><i>b</i><sub>1</sub>, …, <i>b</i><sub><i>s</i></sub></span>, равную нулю — противоречие с их линейной независимостью. Значит <span class=\"m\"><i>s</i> ≤ <i>k</i></span>.</p>"
     },
     {
       "id": "m8_basis_thm",
@@ -962,7 +922,7 @@
       "answerFormat": "html",
       "answerHtml": "<p>Пусть <span class=\"m\"><i>V</i> ⊂ ℝ<sup><i>n</i></sup></span> (<span class=\"m\"><i>V</i> ≠ {0}</span>) — подпространство. Тогда:</p>\n      <ul class=\"ans-list\">\n        <li>существует базис <span class=\"m\"><i>V</i></span> (любое ненулевое подпространство обладает конечным базисом);</li>\n        <li>в разных базисах <span class=\"m\"><i>V</i></span> одинаковое количество векторов.</li>\n      </ul>",
       "proofSimple": false,
-      "proofHtml": "<p><strong>1)</strong> Так как <span class=\"m\"><i>V</i> ≠ {0}</span>, найдётся <span class=\"m\"><i>v</i><sub>1</sub> ∈ <i>V</i>, <i>v</i><sub>1</sub> ≠ 0</span>. Если <span class=\"m\"><i>V</i> = ⟨<i>v</i><sub>1</sub>⟩</span>, то <span class=\"m\">{<i>v</i><sub>1</sub>}</span> — базис. Иначе существует <span class=\"m\"><i>v</i><sub>2</sub> ∈ <i>V</i>  ⟨<i>v</i><sub>1</sub>⟩</span>, тогда <span class=\"m\">{<i>v</i><sub>1</sub>, <i>v</i><sub>2</sub>}</span> линейно независима. Продолжаем процесс: по следствию из предыдущей теоремы в <span class=\"m\">ℝ<sup><i>n</i></sup></span> не может быть больше <span class=\"m\"><i>n</i></span> линейно независимых векторов, поэтому процесс оборвётся на некотором шаге <span class=\"m\"><i>k</i> ≤ <i>n</i></span> и даст базис <span class=\"m\">{<i>v</i><sub>1</sub>, …, <i>v</i><sub><i>k</i></sub>}</span>.</p>\n      <p><strong>2)</strong> Пусть <span class=\"m\">{<i>a</i><sub>1</sub>, …, <i>a</i><sub><i>s</i></sub>}</span> и <span class=\"m\">{<i>b</i><sub>1</sub>, …, <i>b</i><sub><i>t</i></sub>}</span> — два базиса <span class=\"m\"><i>V</i></span>. По теореме о линейно независимой системе <span class=\"m\"><i>s</i> ≤ <i>t</i></span> и <span class=\"m\"><i>t</i> ≤ <i>s</i></span>, откуда <span class=\"m\"><i>s</i> = <i>t</i></span>.</p>",
+      "proofHtml": "<p><strong>1)</strong> Так как <span class=\"m\"><i>V</i> ≠ {0}</span>, найдётся <span class=\"m\"><i>v</i><sub>1</sub> ∈ <i>V</i>, <i>v</i><sub>1</sub> ≠ 0</span>. Если <span class=\"m\"><i>V</i> = ⟨<i>v</i><sub>1</sub>⟩</span>, то <span class=\"m\">{<i>v</i><sub>1</sub>}</span> — базис. Иначе существует <span class=\"m\"><i>v</i><sub>2</sub> ∈ <i>V</i> ∖ ⟨<i>v</i><sub>1</sub>⟩</span>, тогда <span class=\"m\">{<i>v</i><sub>1</sub>, <i>v</i><sub>2</sub>}</span> линейно независима. Продолжаем процесс: по следствию из предыдущей теоремы в <span class=\"m\">ℝ<sup><i>n</i></sup></span> не может быть больше <span class=\"m\"><i>n</i></span> линейно независимых векторов, поэтому процесс оборвётся на некотором шаге <span class=\"m\"><i>k</i> ≤ <i>n</i></span> и даст базис <span class=\"m\">{<i>v</i><sub>1</sub>, …, <i>v</i><sub><i>k</i></sub>}</span>.</p>\n      <p><strong>2)</strong> Пусть <span class=\"m\">{<i>a</i><sub>1</sub>, …, <i>a</i><sub><i>s</i></sub>}</span> и <span class=\"m\">{<i>b</i><sub>1</sub>, …, <i>b</i><sub><i>t</i></sub>}</span> — два базиса <span class=\"m\"><i>V</i></span>. По теореме о линейно независимой системе <span class=\"m\"><i>s</i> ≤ <i>t</i></span> и <span class=\"m\"><i>t</i> ≤ <i>s</i></span>, откуда <span class=\"m\"><i>s</i> = <i>t</i></span>.</p>",
       "criteria": [
         "Указано существование конечного базиса для V ≠ {0}",
         "Указано равенство числа векторов во всех базисах V"
@@ -1020,6 +980,22 @@
       "examNote": ""
     },
     {
+      "id": "m8_rank_remarks",
+      "module": 8,
+      "type": "prop",
+      "badge": "нов. стр. 9–10",
+      "title": "Свойства миноров и инвариантность ранга при элементарных преобразованиях",
+      "prompt": "Что происходит с минорами порядка k+1, если все миноры порядка k равны нулю? Меняется ли ранг при элементарных преобразованиях?",
+      "hints": "Разложение Лапласа для миноров (k+1); элементарные преобразования строк и столбцов не меняют ранг.",
+      "answerFormat": "html",
+      "answerHtml": "<ul class=\"ans-list\">\n        <li>Если все миноры матрицы <span class=\"m\"><i>A</i></span> порядка <span class=\"m\"><i>k</i></span> равны <span class=\"m\">0</span>, то все миноры порядка <span class=\"m\"><i>k</i> + 1</span> тоже равны <span class=\"m\">0</span> (следует из теоремы Лапласа).</li>\n        <li><strong>Ранг матрицы не меняется</strong> при элементарных преобразованиях строк и столбцов.</li>\n      </ul>",
+      "criteria": [
+        "Сформулировано свойство о занулении миноров порядка k+1",
+        "Указано, что элементарные преобразования строк и столбцов сохраняют ранг"
+      ],
+      "examNote": ""
+    },
+    {
       "id": "m8_kronecker",
       "module": 8,
       "type": "thm",
@@ -1048,7 +1024,7 @@
       "answerFormat": "html",
       "answerHtml": "<p><strong>Теорема:</strong> Пусть <span class=\"m\"><i>A</i> ∈ <i>M</i><sub><i>m</i>×<i>n</i></sub>(<i>P</i>)</span>, <span class=\"m\"><i>B</i> ∈ <i>M</i><sub><i>n</i>×<i>t</i></sub>(<i>P</i>)</span>. Тогда:</p>\n      <div class=\"mb\"><span class=\"m\"><i>r</i>(<i>AB</i>) ≤ min{<i>r</i>(<i>A</i>), <i>r</i>(<i>B</i>)}</span>.</div>\n      <p><strong>Следствие:</strong> Если <span class=\"m\"><i>C</i> ∈ <i>GL</i><sub><i>m</i></sub>(<i>P</i>)</span> (<span class=\"m\">det <i>C</i> ≠ 0</span>) и <span class=\"m\"><i>D</i> ∈ <i>GL</i><sub><i>n</i></sub>(<i>P</i>)</span> (<span class=\"m\">det <i>D</i> ≠ 0</span>), то <span class=\"m\"><i>r</i>(<i>CA</i>) = <i>r</i>(<i>A</i>)</span> и <span class=\"m\"><i>r</i>(<i>AD</i>) = <i>r</i>(<i>A</i>)</span>.</p>",
       "proofSimple": true,
-      "proofHtml": "<p><strong>Доказательство следствия (очень простое):</strong> По теореме <span class=\"m\"><i>r</i>(<i>CA</i>) ≤ min{<i>r</i>(<i>C</i>), <i>r</i>(<i>A</i>)} ≤ <i>r</i>(<i>A</i>)</span>. С другой стороны, <span class=\"m\"><i>A</i> = <i>C</i><sup>−1</sup>(<i>CA</i>)</span>, поэтому <span class=\"m\"><i>r</i>(<i>A</i>) ≤ min{<i>r</i>(<i>C</i><sup>−1</sup>), <i>r</i>(<i>CA</i>)} ≤ <i>r</i>(<i>CA</i>)</span>. Из двух неравенств следует <span class=\"m\"><i>r</i>(<i>CA</i>) = <i>r</i>(<i>A</i>)</span>. Аналогично для <span class=\"m\"><i>AD</i></span>.</p>",
+      "proofHtml": "<p><strong>Доказательство теоремы (стр. 19–20):</strong> Пусть <span class=\"m\"><i>C</i> = <i>AB</i> ∈ <i>M</i><sub><i>m</i>×<i>t</i></sub>(<i>P</i>)</span>. Заметим, что <span class=\"m\"><i>i</i></span>-я строка <span class=\"m\"><i>C</i><sup><i>i</i></sup> = <i>A</i><sup><i>i</i></sup><i>B</i></span>, а <span class=\"m\"><i>j</i></span>-й столбец <span class=\"m\"><i>C</i><sub><i>j</i></sub> = <i>A</i><i>B</i><sub><i>j</i></sub></span>.</p>\n      <p>1) Пусть <span class=\"m\"><i>r</i><sub>1</sub> = <i>r</i><sub>г</sub>(<i>A</i>)</span>. Переставив строки при необходимости (что не меняет ранг), считаем, что строки <span class=\"m\"><i>A</i><sup>1</sup>, …, <i>A</i><sup><i>r</i>₁</sup></span> линейно независимы. Любая строка <span class=\"m\"><i>A</i><sup><i>s</i></sup></span> матрицы <span class=\"m\"><i>A</i></span> раскладывается по ним: <span class=\"m\"><i>A</i><sup><i>s</i></sup> = ∑<sub><i>k</i>=1..<i>r</i>₁</sub> λ<sub><i>k</i></sub><sup><i>s</i></sup><i>A</i><sup><i>k</i></sup></span>. Умножая на <span class=\"m\"><i>B</i></span> справа, получаем <span class=\"m\"><i>C</i><sup><i>s</i></sup> = <i>A</i><sup><i>s</i></sup><i>B</i> = ∑<sub><i>k</i>=1..<i>r</i>₁</sub> λ<sub><i>k</i></sub><sup><i>s</i></sup>(<i>A</i><sup><i>k</i></sup><i>B</i>) = ∑<sub><i>k</i>=1..<i>r</i>₁</sub> λ<sub><i>k</i></sub><sup><i>s</i></sup><i>C</i><sup><i>k</i></sup></span>. Значит все строки <span class=\"m\"><i>C</i></span> лежат в <span class=\"m\">⟨<i>C</i><sup>1</sup>, …, <i>C</i><sup><i>r</i>₁</sup>⟩</span>, поэтому <span class=\"m\"><i>r</i>(<i>C</i>) = <i>r</i><sub>г</sub>(<i>C</i>) ≤ <i>r</i><sub>1</sub> = <i>r</i>(<i>A</i>)</span>.</p>\n      <p>2) Аналогично через столбцы: если <span class=\"m\"><i>r</i><sub>2</sub> = <i>r</i><sub>в</sub>(<i>B</i>)</span>, каждый столбец <span class=\"m\"><i>B</i><sub><i>s</i></sub></span> раскладывается по <span class=\"m\"><i>r</i><sub>2</sub></span> базисным столбцам <span class=\"m\"><i>B</i><sub>1</sub>, …, <i>B</i><sub><i>r</i>₂</sub></span>; умножая слева на <span class=\"m\"><i>A</i></span>, получаем, что все столбцы <span class=\"m\"><i>C</i></span> лежат в <span class=\"m\">⟨<i>C</i><sub>1</sub>, …, <i>C</i><sub><i>r</i>₂</sub>⟩</span>, откуда <span class=\"m\"><i>r</i>(<i>C</i>) ≤ <i>r</i>(<i>B</i>)</span>. Итого <span class=\"m\"><i>r</i>(<i>AB</i>) ≤ min{<i>r</i>(<i>A</i>), <i>r</i>(<i>B</i>)}</span>.</p>\n      <p><strong>Доказательство следствия (очень простое!):</strong> По теореме <span class=\"m\"><i>r</i>(<i>CA</i>) ≤ min{<i>r</i>(<i>C</i>), <i>r</i>(<i>A</i>)} ≤ <i>r</i>(<i>A</i>)</span>. С другой стороны, <span class=\"m\"><i>A</i> = <i>C</i><sup>−1</sup>(<i>CA</i>)</span>, поэтому <span class=\"m\"><i>r</i>(<i>A</i>) ≤ min{<i>r</i>(<i>C</i><sup>−1</sup>), <i>r</i>(<i>CA</i>)} ≤ <i>r</i>(<i>CA</i>)</span>. Из двух неравенств следует <span class=\"m\"><i>r</i>(<i>CA</i>) = <i>r</i>(<i>A</i>)</span>. Аналогично для <span class=\"m\"><i>AD</i></span>.</p>",
       "criteria": [
         "Указано неравенство r(AB) ≤ min{r(A), r(B)}",
         "Указано следствие: умножение на невырожденную матрицу сохраняет ранг"
@@ -1124,6 +1100,24 @@
       "examNote": ""
     },
     {
+      "id": "m9_lin_ops",
+      "module": 9,
+      "type": "prop",
+      "badge": "нов. стр. 17–18",
+      "title": "Действия с линейными отображениями (сумма, умножение на число, композиция)",
+      "prompt": "Как определяются сумма φ + ψ, умножение αφ и композиция ψ ∘ φ линейных отображений, и являются ли они линейными?",
+      "hints": "(φ+ψ)(x)=φ(x)+ψ(x), (αφ)(x)=αφ(x), (ψ∘φ)(x)=ψ(φ(x)); все три снова линейны.",
+      "answerFormat": "html",
+      "answerHtml": "<p>Пусть <span class=\"m\">φ, ψ: ℝ<sup><i>n</i></sup> → ℝ<sup><i>m</i></sup></span> и <span class=\"m\">χ: ℝ<sup><i>m</i></sup> → ℝ<sup><i>t</i></sup></span> — линейные отображения, <span class=\"m\">α ∈ ℝ</span>:</p>\n      <ul class=\"ans-list\">\n        <li><strong>Сложение:</strong> <span class=\"m\">(φ + ψ)(<i>x</i>) = φ(<i>x</i>) + ψ(<i>x</i>)</span> — линейное отображение <span class=\"m\">ℝ<sup><i>n</i></sup> → ℝ<sup><i>m</i></sup></span>.</li>\n        <li><strong>Умножение на число:</strong> <span class=\"m\">(αφ)(<i>x</i>) = αφ(<i>x</i>)</span> — линейное отображение <span class=\"m\">ℝ<sup><i>n</i></sup> → ℝ<sup><i>m</i></sup></span>.</li>\n        <li><strong>Композиция:</strong> <span class=\"m\">(χ ∘ φ)(<i>x</i>) = χ(φ(<i>x</i>))</span> — линейное отображение <span class=\"m\">ℝ<sup><i>n</i></sup> → ℝ<sup><i>t</i></sup></span>.</li>\n      </ul>",
+      "proofSimple": true,
+      "proofHtml": "<p><strong>1) Для φ + ψ:</strong> <span class=\"m\">(φ + ψ)(<i>a</i> + <i>b</i>) = φ(<i>a</i> + <i>b</i>) + ψ(<i>a</i> + <i>b</i>) = φ(<i>a</i>) + φ(<i>b</i>) + ψ(<i>a</i>) + ψ(<i>b</i>) = (φ + ψ)(<i>a</i>) + (φ + ψ)(<i>b</i>)</span>; и <span class=\"m\">(φ + ψ)(α<i>a</i>) = φ(α<i>a</i>) + ψ(α<i>a</i>) = α(φ(<i>a</i>) + ψ(<i>a</i>)) = α(φ + ψ)(<i>a</i>)</span>.</p>\n      <p><strong>2) Для χ ∘ φ:</strong> <span class=\"m\">(χ ∘ φ)(<i>a</i> + <i>b</i>) = χ(φ(<i>a</i>) + φ(<i>b</i>)) = χ(φ(<i>a</i>)) + χ(φ(<i>b</i>)) = (χ ∘ φ)(<i>a</i>) + (χ ∘ φ)(<i>b</i>)</span>; и <span class=\"m\">(χ ∘ φ)(α<i>a</i>) = χ(αφ(<i>a</i>)) = αχ(φ(<i>a</i>)) = α(χ ∘ φ)(<i>a</i>)</span>.</p>",
+      "criteria": [
+        "Верно определены сумма, умножение на число и композиция (порядки пространств!)",
+        "Указано, что все три результата являются линейными отображениями"
+      ],
+      "examNote": ""
+    },
+    {
       "id": "m9_lin_map_matrix_bij",
       "module": 9,
       "type": "thm",
@@ -1138,6 +1132,24 @@
       "criteria": [
         "Указано условие: при фиксированных базисах ℝⁿ и ℝᵐ",
         "Взаимно однозначное соответствие с матрицами M_{m×n}(ℝ)"
+      ],
+      "examNote": ""
+    },
+    {
+      "id": "m9_slu_linmap",
+      "module": 9,
+      "type": "thm",
+      "badge": "нов. стр. 24–25",
+      "title": "Системы линейных уравнений и сведение к r линейно независимым уравнениям",
+      "prompt": "Как СЛУ записывается через линейное отображение φ_A(x) = B и к какой системе сводится совместная СЛУ ранга r?",
+      "hints": "x₁A₁ + … + xₙAₙ = B ⇔ φ_A(x) = B; совместная СЛУ ранга r равносильна подсистеме из r линейно независимых уравнений.",
+      "answerFormat": "html",
+      "answerHtml": "<p>СЛУ с матрицей <span class=\"m\"><i>A</i> ∈ <i>M</i><sub><i>m</i>×<i>n</i></sub>(ℝ)</span> и столбцом свободных членов <span class=\"m\"><i>B</i></span> равносильна векторному уравнению <span class=\"m\"><i>x</i><sub>1</sub><i>A</i><sub>1</sub> + … + <i>x</i><sub><i>n</i></sub><i>A</i><sub><i>n</i></sub> = <i>B</i></span>, то есть <span class=\"m\">φ<sub><i>A</i></sub>(<i>x</i>) = <i>B</i></span>.</p>\n      <p><strong>Утверждение:</strong> Если СЛУ совместна и <span class=\"m\"><i>r</i>(<i>A</i>) = <i>r</i>(<i>A</i> | <i>B</i>) = <i>r</i></span>, то система равносильна своей подсистеме из <span class=\"m\"><i>r</i></span> линейно независимых уравнений (соответствующих строкам базисного ненулевого минора порядка <span class=\"m\"><i>r</i></span>).</p>",
+      "proofSimple": false,
+      "proofHtml": "<p>Переставим уравнения и неизвестные так, чтобы в левом верхнем углу стоял ненулевой минор порядка <span class=\"m\"><i>r</i></span>: <span class=\"m\"><i>M</i>(1…<i>r</i> / 1…<i>r</i>) ≠ 0</span>. Пусть (**) — первые <span class=\"m\"><i>r</i></span> уравнений исходной системы (*). Очевидно, любое решение (*) является решением (**).</p>\n      <p>Обратно, пусть <span class=\"m\">(<i>x</i><sub>1</sub>⁰, …, <i>x</i><sub><i>n</i></sub>⁰)</span> — решение (**). Так как <span class=\"m\"><i>r</i>(<i>A</i> | <i>B</i>) = <i>r</i></span> и первые <span class=\"m\"><i>r</i></span> строк расширенной матрицы линейно независимы, любое <span class=\"m\"><i>s</i></span>-е уравнение (<span class=\"m\"><i>r</i> &lt; <i>s</i> ≤ <i>m</i></span>) является линейной комбинацией первых <span class=\"m\"><i>r</i></span> строк с некоторыми коэффициентами <span class=\"m\">λ<sub>1</sub>, …, λ<sub><i>r</i></sub></span> (причём и для свободного члена <span class=\"m\"><i>b</i><sub><i>s</i></sub> = ∑<sub><i>k</i>=1..<i>r</i></sub> λ<sub><i>k</i></sub><i>b</i><sub><i>k</i></sub></span>). Подставляя <span class=\"m\">(<i>x</i><sub>1</sub>⁰, …, <i>x</i><sub><i>n</i></sub>⁰)</span> в <span class=\"m\"><i>s</i></span>-е уравнение, получаем <span class=\"m\">∑<sub><i>k</i>=1..<i>r</i></sub> λ<sub><i>k</i></sub><i>b</i><sub><i>k</i></sub> = <i>b</i><sub><i>s</i></sub></span> — верное равенство. Значит <span class=\"m\">(<i>x</i><sub>1</sub>⁰, …, <i>x</i><sub><i>n</i></sub>⁰)</span> — решение (*).</p>",
+      "criteria": [
+        "СЛУ записана как φ_A(x) = B",
+        "Сформулирована равносильность совместной СЛУ ранга r подсистеме из r линейно независимых уравнений"
       ],
       "examNote": ""
     }
