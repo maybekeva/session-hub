@@ -2,7 +2,7 @@
  * Builds structured JSON datasets for Session Hub:
  *  - data/linal.json  (from Тренажер_Линал.html)
  *  - data/matan.json  (from Obsidian .md tickets in Билеты_матанализ/)
- *  - data/asd.json    (from Аисд/konspekt_asd.md + diagrams in assets/img/asd/)
+ *  - data/asd.json    (from Аисд/bilety_asd.md + diagrams in assets/img/asd/)
  *  - data/subject4.json (ready placeholder)
  *
  * Also supports importing any new folder of .md tickets:
@@ -31,6 +31,15 @@ function buildLinal() {
   const MODULES = eval(script.match(/const MODULES = (\[[\s\S]*?\n\]);/)[1]);
   const ITEMS = eval(script.match(/const ITEMS = (\[[\s\S]*?\n\]);/)[1]);
   const FIXES = eval(script.match(/const FIXES = (\[[\s\S]*?\n\]);/)[1]);
+
+  const linalOutPath = path.join(DATA_DIR, "linal.json");
+  if (fs.existsSync(linalOutPath)) {
+    const existing = JSON.parse(fs.readFileSync(linalOutPath, "utf8"));
+    if (existing.items && existing.items.length > ITEMS.length) {
+      console.log(`Skipping linal rebuild (data/linal.json has ${existing.items.length} items > ${ITEMS.length} in legacy HTML)`);
+      return;
+    }
+  }
 
   const out = {
     id: "linal",
@@ -147,49 +156,69 @@ function buildMatan() {
 }
 
 function getAsdModule(num) {
-  if (num <= 5) return 1;
-  if (num <= 10) return 2;
-  if (num <= 14) return 3;
-  if (num <= 18) return 4;
-  return 5;
+  if (num <= 4) return 1;
+  if (num <= 9) return 2;
+  if (num <= 15) return 3;
+  return 4;
+}
+
+function stripInlineMarkup(str) {
+  return String(str || "")
+    .replace(/\\le\b/g, "≤")
+    .replace(/\\ge\b/g, "≥")
+    .replace(/\\cdot\b/g, "·")
+    .replace(/\\log_2\b/g, "log2")
+    .replace(/\\log\b/g, "log")
+    .replace(/\\Theta\b/g, "Θ")
+    .replace(/\\Omega\b/g, "Ω")
+    .replace(/\$([^$]+)\$/g, "$1")
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/\*\*([^*]+)\*\*/g, "$1")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 function buildAsd() {
-  const asdPath = path.join(ROOT_DIR, "Аисд", "konspekt_asd.md");
+  const asdPath = path.join(ROOT_DIR, "Аисд", "bilety_asd.md");
   if (!fs.existsSync(asdPath)) {
-    console.warn("konspekt_asd.md not found, skipping");
+    console.warn("bilety_asd.md not found, skipping");
     return;
   }
   let raw = fs.readFileSync(asdPath, "utf8").replace(/\r\n/g, "\n");
 
-  // Rewrite local image paths (.../01_heap_ops.png) -> web path assets/img/asd/01_heap_ops.png
+  // Normalize any image paths (.../XX_name.png) -> web path assets/img/asd/XX_name.png
   raw = raw.replace(/!\[([^\]]*)\]\([^)]*?([0-9]{2}_[a-zA-Z0-9_]+\.png)\)/g, "![$1](assets/img/asd/$2)");
 
-  // Split by "## Тема N." and "## Приложение:"
-  const sections = raw.split(/\n(?=## (?:Тема \d+\.|Приложение:))/g)
-    .filter(s => /^## (?:Тема \d+\.|Приложение:)/.test(s.trim()));
+  // Split by "## Билет N." (1 block = 1 exam ticket)
+  const sections = raw.split(/\n(?=## Билет \d+\.)/g)
+    .filter(s => /^## Билет \d+\./.test(s.trim()));
 
   const items = sections.map((sec, idx) => {
     const lines = sec.trim().split("\n");
     const headerLine = lines[0].replace(/^##\s+/, "").trim();
-    let body = lines.slice(1).join("\n").trim().replace(/\n---+\s*$/, "").trim();
+    const body = lines.slice(1).join("\n").trim().replace(/\n---+\s*$/, "").trim();
 
-    const tm = headerLine.match(/^Тема\s+(\d+)\.\s*(.+)$/i);
-    const num = tm ? Number(tm[1]) : 19;
-    const cleanTitle = tm ? tm[2].trim() : "Доп. темы: бинарный поиск, BST, Treap и сводная таблица";
+    const bm = headerLine.match(/^Билет\s+(\d+)\.\s*(.+)$/i);
+    const num = bm ? Number(bm[1]) : idx + 1;
+    const cleanTitle = bm ? bm[2].trim() : headerLine;
 
-    // Also attach unused 04/05/02/06 diagrams if already embedded — check subheadings for criteria & hints
-    const h3s = [...body.matchAll(/^###\s+(.+)$/gm)].map(x => x[1].replace(/^\d+\.\d+\.?\s*/, "").trim());
+    const h3s = [...body.matchAll(/^###\s+(.+)$/gm)]
+      .map(x => stripInlineMarkup(x[1].replace(/^\d+\.\d+\.?\s*/, "")));
+    const proofHeads = [...body.matchAll(/^#{3,4}\s+((?:Доказательство|Вывод формул|Вывод\b|Проверка\b|Обоснование)[^\n]*)$/gmi)]
+      .map(x => stripInlineMarkup(x[1]));
     const codeBlocks = (body.match(/```[a-zA-Z0-9_-]*\n[\s\S]*?```/g) || []).length;
-    const hasProofs = /(?:Доказательство|Оценка высоты)/i.test(body);
+    const hasProofs = proofHeads.length > 0;
 
     const criteria = [];
     if (h3s.length) {
       h3s.forEach(h => criteria.push(`Раскрыт пункт: ${h}`));
     } else {
-      criteria.push(`Объяснена идея и принцип работы (${cleanTitle})`);
+      criteria.push(`Объяснена идея и устройство (${cleanTitle})`);
     }
     criteria.push("Названа точная асимптотика по времени и по памяти (лучший / средний / худший случаи)");
+    if (hasProofs) {
+      criteria.push(`Обоснованы доказательства / оценки сложности (${proofHeads.length} шт.)`);
+    }
     if (codeBlocks > 0) {
       criteria.push("Написан рабочий код без граничных ошибок");
     }
@@ -199,12 +228,12 @@ function buildAsd() {
     else hintParts.push("Идея, асимптотика по времени и памяти, крайние случаи" + (codeBlocks ? ", реализация в коде" : ""));
 
     return {
-      id: tm ? `asd_t${num}` : "asd_extra",
+      id: `asd_b${num}`,
       module: getAsdModule(num),
       type: "ticket",
-      badge: tm ? `Билет ${num}` : "Бонус",
-      title: tm ? `Билет ${num}. ${cleanTitle}` : `Приложение. ${cleanTitle}`,
-      prompt: tm ? `Билет ${num}: ${cleanTitle}` : cleanTitle,
+      badge: `Билет ${num}`,
+      title: `Билет ${num}. ${cleanTitle}`,
+      prompt: `Билет ${num}: ${cleanTitle}`,
       hints: hintParts.join(" | "),
       answerFormat: "markdown",
       answerMd: body,
@@ -215,11 +244,10 @@ function buildAsd() {
   });
 
   const modules = [
-    { id: 1, name: "1. Сложность, стеки, очереди и персистентность (Б. 1–5)", short: "Базовые структуры" },
-    { id: 2, name: "2. Сортировки: квадратичные, Quick, Merge, Count, Heap (Б. 6–10)", short: "Сортировки" },
-    { id: 3, name: "3. Кучи, АВЛ-дерево и Красно-чёрное дерево (Б. 11–14)", short: "Кучи и деревья" },
-    { id: 4, name: "4. Два указателя, мемоизация и ДП: Левенштейн, Рюкзак (Б. 15–18)", short: "Два указателя и ДП" },
-    { id: 5, name: "5. Приложение: бинпоиск, BST, Treap и таблица сортировок", short: "Доп. темы" }
+    { id: 1, name: "1. Стеки, очереди и персистентность (Б. 1–4)", short: "Стеки и очереди" },
+    { id: 2, name: "2. Сортировки и кучи (Б. 5–9)", short: "Сортировки и кучи" },
+    { id: 3, name: "3. Деревья поиска: АВЛ, КЧ, Декартово (Б. 10–15)", short: "Деревья поиска" },
+    { id: 4, name: "4. Запросы на отрезках, техники и ДП (Б. 16–20)", short: "Отрезки и ДП" }
   ];
 
   const out = {
@@ -231,7 +259,7 @@ function buildAsd() {
   };
 
   fs.writeFileSync(path.join(DATA_DIR, "asd.json"), JSON.stringify(out, null, 2), "utf8");
-  console.log(`Built data/asd.json: ${out.items.length} topics`);
+  console.log(`Built data/asd.json: ${out.items.length} tickets`);
 }
 
 function buildPlaceholders() {
@@ -252,6 +280,12 @@ if (args[0] === "--import" && args[1] && args[2]) {
   const out = parseMdFolderToJson(folder, subjId, [{ id: 1, name: "Все билеты", short: "Билеты" }], () => 1);
   fs.writeFileSync(outFile, JSON.stringify(out, null, 2), "utf8");
   console.log(`Imported ${out.items.length} tickets into ${outFile}`);
+} else if (args[0] === "--only" && args[1]) {
+  const target = args[1].toLowerCase();
+  if (target === "linal") buildLinal();
+  else if (target === "matan") buildMatan();
+  else if (target === "asd") buildAsd();
+  else console.error(`Unknown subject: ${target}`);
 } else {
   buildLinal();
   buildMatan();
