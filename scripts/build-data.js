@@ -219,7 +219,9 @@ function buildAsd() {
     if (hasProofs) {
       criteria.push(`Обоснованы доказательства / оценки сложности (${proofHeads.length} шт.)`);
     }
-    if (codeBlocks > 0) {
+    if ((num >= 10 && num <= 15) || num === 20) {
+      criteria.push("Умею выполнить все операции, повороты, split/merge руками на числах");
+    } else if (codeBlocks > 0) {
       criteria.push("Написан рабочий код без граничных ошибок");
     }
 
