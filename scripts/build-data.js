@@ -253,16 +253,63 @@ function buildAsd() {
     { id: 4, name: "4. Запросы на отрезках, техники и ДП (Б. 16–20)", short: "Отрезки и ДП" }
   ];
 
+  // Parse exam problems from Аисд/zadachi_asd.md if present
+  const problemsPath = path.join(ROOT_DIR, "Аисд", "zadachi_asd.md");
+  let problems = [];
+  if (fs.existsSync(problemsPath)) {
+    const pRaw = fs.readFileSync(problemsPath, "utf8").replace(/\r\n/g, "\n");
+    const pSecs = pRaw.split(/\n(?=## Задача \d+\.)/g)
+      .filter(s => /^## Задача \d+\./.test(s.trim()));
+
+    problems = pSecs.map((sec, idx) => {
+      const lines = sec.trim().split("\n");
+      const header = lines[0].replace(/^##\s+/, "").trim();
+      const body = lines.slice(1).join("\n").trim().replace(/\n---+\s*$/, "").trim();
+
+      const pm = header.match(/^Задача\s+(\d+)\.\s*(.+)$/i);
+      const num = pm ? Number(pm[1]) : idx + 1;
+      const cleanTitle = pm ? pm[2].trim() : header;
+
+      const firstH3Idx = body.search(/^###\s+/m);
+      const metaPart = firstH3Idx >= 0 ? body.slice(0, firstH3Idx).trim() : body;
+      const solutionMd = firstH3Idx >= 0 ? body.slice(firstH3Idx).trim() : "";
+
+      const extractField = (re) => {
+        const m = metaPart.match(re);
+        return m ? m[1].trim() : "";
+      };
+
+      const topic = stripInlineMarkup(extractField(/^-\s*\*\*Тема:\*\*\s*(.+)$/mi));
+      const timeMd = extractField(/^-\s*\*\*Время:\*\*\s*(.+)$/mi);
+      const spaceMd = extractField(/^-\s*\*\*(?:Доп\.\s*)?память:\*\*\s*(.+)$/mi);
+      const statementMd = extractField(/^-\s*\*\*Условие:\*\*\s*(.+)$/mi);
+
+      return {
+        id: `asd_p${num}`,
+        num,
+        badge: `Задача ${num}`,
+        title: `Задача ${num}. ${cleanTitle}`,
+        topic,
+        timeMd,
+        spaceMd,
+        statementMd,
+        solutionMd,
+        hasCode: /```[a-zA-Z0-9_-]*\n[\s\S]*?```/.test(solutionMd)
+      };
+    });
+  }
+
   const out = {
     id: "asd",
     mode: "tickets",
     modules,
     items,
+    problems,
     fixes: []
   };
 
   fs.writeFileSync(path.join(DATA_DIR, "asd.json"), JSON.stringify(out, null, 2), "utf8");
-  console.log(`Built data/asd.json: ${out.items.length} tickets`);
+  console.log(`Built data/asd.json: ${out.items.length} tickets, ${problems.length} problems`);
 }
 
 function buildPlaceholders() {

@@ -44,6 +44,7 @@
   // UI view state
   let currentView = { page: "home", subjectId: null, tab: "ref" };
   let uiFilters = { search: "", module: "all", type: "all", status: "all", starredOnly: false, collapsed: false, hideProofs: false, hideCode: false };
+  let probFilters = { search: "", hideSolutions: false, hideCode: false };
   let fcState = { deck: [], idx: 0, revealed: false, hintShown: false, module: "all", type: "all", filter: "all", smartOrder: true };
   let quizState = { active: false, finished: false, paused: false, items: [], seconds: 600, timer: null, title: "", preset: "std", hideProofs: false, hideCode: false };
   let editingSubjectId = null;
@@ -385,7 +386,7 @@
     }
     const [subId, tab] = raw.split("/");
     if (loadedSubjects[subId] && (loadedSubjects[subId].items || []).length > 0) {
-      const validTabs = ["ref", "cards", "quiz", "stats", "fixes"];
+      const validTabs = ["ref", "problems", "cards", "quiz", "stats", "fixes"];
       currentView = { page: "subject", subjectId: subId, tab: validTabs.includes(tab) ? tab : "ref" };
       document.getElementById("navHomeBtn").style.display = "";
       const sub = subjectsCatalog.find(s => s.id === subId);
@@ -411,6 +412,7 @@
     quizState.active = false;
     currentView = { page: "subject", subjectId, tab };
     uiFilters = { search: "", module: "all", type: "all", status: "all", starredOnly: false, collapsed: false, hideProofs: false, hideCode: false };
+    probFilters = { search: "", hideSolutions: false, hideCode: false };
     fcState = { deck: [], idx: 0, revealed: false, hintShown: false, module: "all", type: "all", filter: "all", smartOrder: true };
     document.getElementById("navHomeBtn").style.display = "";
     document.getElementById("topbarSubtitle").textContent = getSubjectEffective(sub).name;
@@ -530,6 +532,7 @@
             <div class="btn-row" style="margin-top:12px;">
               ${isReady ? `
                 <button class="btn btn-primary" style="flex:1;" data-open-sub="${sub.id}" data-tab="ref">📚 Учить</button>
+                ${(data.problems && data.problems.length) ? `<button class="btn" data-open-sub="${sub.id}" data-tab="problems" title="Экзаменационные задачи (${data.problems.length})">🧩 Задачи</button>` : ""}
                 <button class="btn" data-open-sub="${sub.id}" data-tab="cards" title="Умные карточки">🃏</button>
                 <button class="btn" data-open-sub="${sub.id}" data-tab="quiz" title="Пробный билет">⏱️</button>
               ` : `
@@ -643,14 +646,17 @@
     const st = getSubjectStats(sub.id);
     const pct = st.total ? Math.round((st.green / st.total) * 100) : 0;
     const hasFixes = Array.isArray(data.fixes) && data.fixes.length > 0;
+    const hasProblems = Array.isArray(data.problems) && data.problems.length > 0;
     const dLeft = daysUntil(sub.examDate);
 
     let tabBody = "";
     if (currentView.tab === "ref") tabBody = buildRefTabHtml(sub, data);
+    else if (currentView.tab === "problems" && hasProblems) tabBody = buildProblemsTabHtml(sub, data);
     else if (currentView.tab === "cards") tabBody = buildCardsTabHtml(sub, data);
     else if (currentView.tab === "quiz") tabBody = buildQuizTabHtml(sub, data);
     else if (currentView.tab === "stats") tabBody = buildStatsTabHtml(sub, data);
     else if (currentView.tab === "fixes" && hasFixes) tabBody = buildFixesTabHtml(data);
+    else tabBody = buildRefTabHtml(sub, data);
 
     return `
       <section class="sub-banner">
@@ -671,6 +677,7 @@
 
       <nav class="nav-tabs">
         <button class="tab-btn ${currentView.tab==='ref'?'active':''}" data-sub-tab="ref">📚 Справочник (${st.total})</button>
+        ${hasProblems ? `<button class="tab-btn ${currentView.tab==='problems'?'active':''}" data-sub-tab="problems">🧩 Задачи (${data.problems.length})</button>` : ""}
         <button class="tab-btn ${currentView.tab==='cards'?'active':''}" data-sub-tab="cards">🃏 Карточки</button>
         <button class="tab-btn ${currentView.tab==='quiz'?'active':''}" data-sub-tab="quiz">⏱️ Симулятор билета</button>
         <button class="tab-btn ${currentView.tab==='stats'?'active':''}" data-sub-tab="stats">📊 Статистика</button>
@@ -1124,6 +1131,93 @@
     `;
   }
 
+  // --- TAB: PROBLEMS ---
+  function renderMdInlineOrBlock(md, opts = {}) {
+    if (!md) return "";
+    if (window.SessionMarkdown && typeof window.SessionMarkdown.renderMarkdown === "function") {
+      return window.SessionMarkdown.renderMarkdown(md, opts);
+    }
+    return `<p>${escapeHtml(md)}</p>`;
+  }
+
+  function buildProblemsTabHtml(sub, data) {
+    const q = probFilters.search.trim().toLowerCase();
+    const list = (data.problems || []).filter(p => {
+      if (!q) return true;
+      const hay = `${p.title} ${p.topic || ""} ${p.statementMd || ""} ${p.solutionMd || ""} ${p.timeMd || ""} ${p.spaceMd || ""}`.toLowerCase();
+      return hay.includes(q);
+    });
+
+    const cardsHtml = list.length ? list.map(p => {
+      const lvl = getLevel(sub.id, p.id);
+      const userNote = getNote(sub.id, p.id);
+      const timeHtml = p.timeMd ? renderMdInlineOrBlock(p.timeMd).replace(/^<div class="md-content"><p>|<\/p><\/div>$/g, "") : "";
+      const spaceHtml = p.spaceMd ? renderMdInlineOrBlock(p.spaceMd).replace(/^<div class="md-content"><p>|<\/p><\/div>$/g, "") : "";
+      const solHtml = renderMdInlineOrBlock(p.solutionMd, { hideProofs: false, hideCode: probFilters.hideCode });
+
+      const complexityBar = (timeHtml || spaceHtml) ? `
+        <div class="prob-complexity-bar">
+          ${timeHtml ? `<span class="complexity-pill">⏱ <strong>Время:</strong> ${timeHtml}</span>` : ""}
+          ${spaceHtml ? `<span class="complexity-pill">💾 <strong>Память:</strong> ${spaceHtml}</span>` : ""}
+        </div>
+      ` : "";
+
+      return `
+        <article class="card" data-level="${lvl}">
+          <div class="card-head" data-toggle-body="${p.id}">
+            <div class="card-title-wrap">
+              <div class="card-meta">
+                <span class="badge badge-thm">${escapeHtml(p.badge || "Задача")}</span>
+                ${!probFilters.hideSolutions && p.topic ? `<span class="badge badge-page">${escapeHtml(p.topic)}</span>` : ""}
+              </div>
+              <h3 class="card-title">${escapeHtml(p.title)}</h3>
+            </div>
+            ${renderRatingButtons(sub.id, p.id)}
+          </div>
+          <div class="card-body" id="body-${p.id}">
+            <div class="problem-statement-box">
+              <div class="problem-statement-label">📌 Условие задачи</div>
+              ${renderMdInlineOrBlock(p.statementMd)}
+            </div>
+            ${probFilters.hideSolutions ? `
+              <details class="proof-spoiler" style="margin-top:12px;">
+                <summary>💡 Показать идею, сложность и решение <span class="spoiler-sub">(сначала попробуй придумать сам!)</span></summary>
+                <div class="proof-inner">
+                  ${p.topic ? `<div style="margin-bottom:8px;"><span class="badge badge-page">Тема: ${escapeHtml(p.topic)}</span></div>` : ""}
+                  ${complexityBar}
+                  ${solHtml}
+                </div>
+              </details>
+            ` : `
+              ${complexityBar}
+              ${solHtml}
+            `}
+            <div class="user-note-wrap">
+              <input type="text" class="user-note-input" data-note-id="${p.id}" value="${escapeHtml(userNote)}" placeholder="✏️ Твоя личная заметка к задаче (сохраняется автоматически)...">
+            </div>
+          </div>
+        </article>
+      `;
+    }).join("") : `<div class="card" style="text-align:center;color:var(--muted);">По запросу ничего не найдено.</div>`;
+
+    return `
+      <div style="margin-bottom:12px;">
+        <h3 style="margin:0 0 4px;">🧩 Реальные задачи к экзамену (${(data.problems || []).length})</h3>
+        <p class="muted-sm" style="margin:0;">На экзамене дают <strong>1 вопрос теории + 1 задачу</strong>. Включи «Скрыть решения», чтобы потренироваться решать на листке без подсказок.</p>
+      </div>
+      <div class="controls">
+        <input type="text" class="text-input search-input" id="probSearch" value="${escapeHtml(probFilters.search)}" placeholder="Поиск по условию, идее, теме, сложности...">
+        <label class="toggle-chip">
+          <input type="checkbox" id="hideSolutionsCb" ${probFilters.hideSolutions ? "checked" : ""}> 🙈 Скрыть решения (тренировка)
+        </label>
+        <label class="toggle-chip">
+          <input type="checkbox" id="hideProbCodeCb" ${probFilters.hideCode ? "checked" : ""}> 💻 Скрыть только код
+        </label>
+      </div>
+      <div class="item-list">${cardsHtml}</div>
+    `;
+  }
+
   // --- TAB: FIXES ---
   function buildFixesTabHtml(data) {
     return `
@@ -1196,6 +1290,46 @@
       const hc = document.getElementById("hideCodeCb");
       if (hc) hc.addEventListener("change", e => { uiFilters.hideCode = e.target.checked; render(); });
       document.getElementById("toggleAllBtn").addEventListener("click", () => { uiFilters.collapsed = !uiFilters.collapsed; render(); });
+
+      document.querySelectorAll("[data-toggle-body]").forEach(el => {
+        el.addEventListener("click", () => {
+          const body = document.getElementById("body-" + el.dataset.toggleBody);
+          if (body) body.classList.toggle("collapsed");
+        });
+      });
+      document.querySelectorAll("[data-rate-id]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          setLevel(sub.id, btn.dataset.rateId, Number(btn.dataset.rateLvl), true);
+          render();
+        });
+      });
+      document.querySelectorAll("[data-star-id]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          toggleStar(sub.id, btn.dataset.starId);
+          render();
+        });
+      });
+      document.querySelectorAll("[data-note-id]").forEach(inp => {
+        inp.addEventListener("change", () => {
+          setNote(sub.id, inp.dataset.noteId, inp.value);
+          showToast("📝 Пометка сохранена");
+        });
+      });
+    } else if (currentView.tab === "problems") {
+      const pInp = document.getElementById("probSearch");
+      if (pInp) {
+        pInp.addEventListener("input", e => {
+          const pos = e.target.selectionStart;
+          probFilters.search = e.target.value;
+          render();
+          const el = document.getElementById("probSearch");
+          if (el) { el.focus(); el.setSelectionRange(pos, pos); }
+        });
+      }
+      const hs = document.getElementById("hideSolutionsCb");
+      if (hs) hs.addEventListener("change", e => { probFilters.hideSolutions = e.target.checked; render(); });
+      const hpc = document.getElementById("hideProbCodeCb");
+      if (hpc) hpc.addEventListener("change", e => { probFilters.hideCode = e.target.checked; render(); });
 
       document.querySelectorAll("[data-toggle-body]").forEach(el => {
         el.addEventListener("click", () => {

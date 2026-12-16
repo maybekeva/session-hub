@@ -672,3 +672,43 @@ details.proof-spoiler .proof-inner { padding: 10px 15px; }
   font-size: 0.93rem;
   line-height: 1.55;
 }
+
+/* ===== Exam Problems Tab ===== */
+.problem-statement-box {
+  background: var(--accent-soft);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent);
+  border-radius: 12px;
+  padding: 12px 15px;
+  margin-bottom: 12px;
+}
+.problem-statement-box .md-content p {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.55;
+}
+.problem-statement-label {
+  font-size: 11.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--accent);
+  margin-bottom: 5px;
+}
+.prob-complexity-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0 12px;
+}
+.complexity-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 13px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--text);
+}
