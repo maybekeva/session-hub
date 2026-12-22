@@ -712,3 +712,45 @@ details.proof-spoiler .proof-inner { padding: 10px 15px; }
   border: 1px solid var(--border);
   color: var(--text);
 }
+
+/* ===== Summary / Talking Points Tab ===== */
+.summary-banner {
+  margin-bottom: 12px;
+  padding: 13px 16px;
+  border-radius: 14px;
+  background: var(--accent-soft);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent);
+}
+.summary-list {
+  gap: 12px;
+}
+.summary-card .card-head {
+  gap: 10px;
+}
+.summary-head-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+.btn-jump-ticket {
+  white-space: nowrap;
+  font-size: 12.5px;
+}
+.summary-card-body {
+  padding-top: 8px;
+}
+.summary-card-body ul {
+  margin: 4px 0 2px;
+  padding-left: 20px;
+}
+.summary-card-body li {
+  margin: 5px 0;
+  line-height: 1.5;
+}
+.summary-card-body ol {
+  margin: 4px 0 4px;
+  padding-left: 20px;
+}

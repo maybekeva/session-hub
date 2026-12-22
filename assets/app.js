@@ -44,6 +44,7 @@
   // UI view state
   let currentView = { page: "home", subjectId: null, tab: "ref" };
   let uiFilters = { search: "", module: "all", type: "all", status: "all", starredOnly: false, collapsed: false, hideProofs: false, hideCode: false };
+  let summaryFilters = { search: "", module: "all", hidePoints: false };
   let probFilters = { search: "", hideSolutions: false, hideCode: false };
   let fcState = { deck: [], idx: 0, revealed: false, hintShown: false, module: "all", type: "all", filter: "all", smartOrder: true };
   let quizState = { active: false, finished: false, paused: false, items: [], seconds: 600, timer: null, title: "", preset: "std", hideProofs: false, hideCode: false };
@@ -386,7 +387,7 @@
     }
     const [subId, tab] = raw.split("/");
     if (loadedSubjects[subId] && (loadedSubjects[subId].items || []).length > 0) {
-      const validTabs = ["ref", "problems", "cards", "quiz", "stats", "fixes"];
+      const validTabs = ["ref", "summary", "problems", "cards", "quiz", "stats", "fixes"];
       currentView = { page: "subject", subjectId: subId, tab: validTabs.includes(tab) ? tab : "ref" };
       document.getElementById("navHomeBtn").style.display = "";
       const sub = subjectsCatalog.find(s => s.id === subId);
@@ -532,6 +533,7 @@
             <div class="btn-row" style="margin-top:12px;">
               ${isReady ? `
                 <button class="btn btn-primary" style="flex:1;" data-open-sub="${sub.id}" data-tab="ref">📚 Учить</button>
+                ${(data.summary && data.summary.length) ? `<button class="btn" data-open-sub="${sub.id}" data-tab="summary" title="Краткий план ответа по каждому билету (${data.summary.length})">📋 Саммери</button>` : ""}
                 ${(data.problems && data.problems.length) ? `<button class="btn" data-open-sub="${sub.id}" data-tab="problems" title="Экзаменационные задачи (${data.problems.length})">🧩 Задачи</button>` : ""}
                 <button class="btn" data-open-sub="${sub.id}" data-tab="cards" title="Умные карточки">🃏</button>
                 <button class="btn" data-open-sub="${sub.id}" data-tab="quiz" title="Пробный билет">⏱️</button>
@@ -646,11 +648,13 @@
     const st = getSubjectStats(sub.id);
     const pct = st.total ? Math.round((st.green / st.total) * 100) : 0;
     const hasFixes = Array.isArray(data.fixes) && data.fixes.length > 0;
+    const hasSummary = Array.isArray(data.summary) && data.summary.length > 0;
     const hasProblems = Array.isArray(data.problems) && data.problems.length > 0;
     const dLeft = daysUntil(sub.examDate);
 
     let tabBody = "";
     if (currentView.tab === "ref") tabBody = buildRefTabHtml(sub, data);
+    else if (currentView.tab === "summary" && hasSummary) tabBody = buildSummaryTabHtml(sub, data);
     else if (currentView.tab === "problems" && hasProblems) tabBody = buildProblemsTabHtml(sub, data);
     else if (currentView.tab === "cards") tabBody = buildCardsTabHtml(sub, data);
     else if (currentView.tab === "quiz") tabBody = buildQuizTabHtml(sub, data);
@@ -677,6 +681,7 @@
 
       <nav class="nav-tabs">
         <button class="tab-btn ${currentView.tab==='ref'?'active':''}" data-sub-tab="ref">📚 Справочник (${st.total})</button>
+        ${hasSummary ? `<button class="tab-btn ${currentView.tab==='summary'?'active':''}" data-sub-tab="summary">📋 Саммери (${data.summary.length})</button>` : ""}
         ${hasProblems ? `<button class="tab-btn ${currentView.tab==='problems'?'active':''}" data-sub-tab="problems">🧩 Задачи (${data.problems.length})</button>` : ""}
         <button class="tab-btn ${currentView.tab==='cards'?'active':''}" data-sub-tab="cards">🃏 Карточки</button>
         <button class="tab-btn ${currentView.tab==='quiz'?'active':''}" data-sub-tab="quiz">⏱️ Симулятор билета</button>
@@ -1131,6 +1136,65 @@
     `;
   }
 
+  // --- TAB: SUMMARY (TALKING POINTS) ---
+  function buildSummaryTabHtml(sub, data) {
+    const q = summaryFilters.search.trim().toLowerCase();
+    const list = (data.summary || []).filter(s => {
+      if (summaryFilters.module !== "all" && String(s.module) !== String(summaryFilters.module)) return false;
+      if (!q) return true;
+      return `${s.title} ${s.bodyMd || ""}`.toLowerCase().includes(q);
+    });
+
+    const cardsHtml = list.length ? list.map(s => {
+      const lvl = getLevel(sub.id, s.id);
+      const modObj = (data.modules || []).find(m => m.id === s.module);
+      const pointsHtml = renderMdInlineOrBlock(s.bodyMd);
+      return `
+        <article class="card summary-card" data-level="${lvl}">
+          <div class="card-head" data-toggle-body="sum-${s.id}">
+            <div class="card-title-wrap">
+              <div class="card-meta">
+                <span class="badge badge-ticket">${escapeHtml(s.badge)}</span>
+                ${modObj ? `<span class="badge badge-page">${escapeHtml(modObj.short || modObj.name)}</span>` : ""}
+              </div>
+              <h3 class="card-title">${escapeHtml(s.title)}</h3>
+            </div>
+            <div class="summary-head-actions" onclick="event.stopPropagation()">
+              <button type="button" class="btn btn-sm btn-ghost btn-jump-ticket" data-jump-ticket="${s.id}" title="Открыть подробный разбор билета со схемами и кодом">📖 Полный билет</button>
+              ${renderRatingButtons(sub.id, s.id)}
+            </div>
+          </div>
+          <div class="card-body summary-card-body" id="body-sum-${s.id}">
+            ${summaryFilters.hidePoints ? `
+              <details class="proof-spoiler">
+                <summary>📋 Показать план ответа <span class="spoiler-sub">(сначала проговори пункты по памяти!)</span></summary>
+                <div class="proof-inner">${pointsHtml}</div>
+              </details>
+            ` : pointsHtml}
+          </div>
+        </article>
+      `;
+    }).join("") : `<div class="card" style="text-align:center;color:var(--muted);">По запросу ничего не найдено.</div>`;
+
+    return `
+      <div class="summary-banner">
+        <h3 style="margin:0 0 4px;">📋 Саммери — о чём обязательно рассказать по каждому билету</h3>
+        <p class="muted-sm" style="margin:0;">Только главные опорные пункты без лишней воды. Включи <strong>«Скрыть пункты»</strong>, чтобы проверять себя по памяти: видишь название билета → проговариваешь план → сверяешься.</p>
+      </div>
+      <div class="controls">
+        <input type="text" class="text-input search-input" id="summarySearch" value="${escapeHtml(summaryFilters.search)}" placeholder="Быстрый поиск билета (например: дерево отрезков, АВЛ, куча)...">
+        <select class="filter-select" id="summaryModule">
+          <option value="all">Все темы</option>
+          ${(data.modules || []).map(m => `<option value="${m.id}" ${String(summaryFilters.module)===String(m.id)?'selected':''}>${escapeHtml(m.name)}</option>`).join("")}
+        </select>
+        <label class="toggle-chip">
+          <input type="checkbox" id="hideSummaryPointsCb" ${summaryFilters.hidePoints ? "checked" : ""}> 🙈 Скрыть пункты (самопроверка)
+        </label>
+      </div>
+      <div class="item-list summary-list">${cardsHtml}</div>
+    `;
+  }
+
   // --- TAB: PROBLEMS ---
   function renderMdInlineOrBlock(md, opts = {}) {
     if (!md) return "";
@@ -1313,6 +1377,59 @@
         inp.addEventListener("change", () => {
           setNote(sub.id, inp.dataset.noteId, inp.value);
           showToast("📝 Пометка сохранена");
+        });
+      });
+    } else if (currentView.tab === "summary") {
+      const sInp = document.getElementById("summarySearch");
+      if (sInp) {
+        sInp.addEventListener("input", e => {
+          const pos = e.target.selectionStart;
+          summaryFilters.search = e.target.value;
+          render();
+          const el = document.getElementById("summarySearch");
+          if (el) { el.focus(); el.setSelectionRange(pos, pos); }
+        });
+      }
+      const sMod = document.getElementById("summaryModule");
+      if (sMod) sMod.addEventListener("change", e => { summaryFilters.module = e.target.value; render(); });
+      const hsp = document.getElementById("hideSummaryPointsCb");
+      if (hsp) hsp.addEventListener("change", e => { summaryFilters.hidePoints = e.target.checked; render(); });
+
+      document.querySelectorAll("[data-toggle-body]").forEach(el => {
+        el.addEventListener("click", () => {
+          const body = document.getElementById("body-" + el.dataset.toggleBody);
+          if (body) body.classList.toggle("collapsed");
+        });
+      });
+      document.querySelectorAll("[data-jump-ticket]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const tid = btn.dataset.jumpTicket;
+          uiFilters.search = "";
+          uiFilters.module = "all";
+          uiFilters.type = "all";
+          uiFilters.status = "all";
+          uiFilters.starredOnly = false;
+          uiFilters.collapsed = false;
+          currentView.tab = "ref";
+          syncHash();
+          render();
+          requestAnimationFrame(() => {
+            const bodyEl = document.getElementById("body-" + tid);
+            const cardEl = bodyEl ? bodyEl.closest(".card") : null;
+            if (cardEl) cardEl.scrollIntoView({ behavior: "smooth", block: "start" });
+          });
+        });
+      });
+      document.querySelectorAll("[data-rate-id]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          setLevel(sub.id, btn.dataset.rateId, Number(btn.dataset.rateLvl), true);
+          render();
+        });
+      });
+      document.querySelectorAll("[data-star-id]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          toggleStar(sub.id, btn.dataset.starId);
+          render();
         });
       });
     } else if (currentView.tab === "problems") {

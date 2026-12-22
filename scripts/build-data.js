@@ -299,17 +299,44 @@ function buildAsd() {
     });
   }
 
+  // Parse concise talking-point summary from Аисд/summary_asd.md if present
+  const summaryPath = path.join(ROOT_DIR, "Аисд", "summary_asd.md");
+  let summary = [];
+  if (fs.existsSync(summaryPath)) {
+    const sRaw = fs.readFileSync(summaryPath, "utf8").replace(/\r\n/g, "\n");
+    const sSecs = sRaw.split(/\n(?=## Билет \d+\.)/g)
+      .filter(s => /^## Билет \d+\./.test(s.trim()));
+
+    summary = sSecs.map((sec, idx) => {
+      const lines = sec.trim().split("\n");
+      const header = lines[0].replace(/^##\s+/, "").trim();
+      const bodyMd = lines.slice(1).join("\n").trim().replace(/\n---+\s*$/, "").trim();
+      const bm = header.match(/^Билет\s+(\d+)\.\s*(.+)$/i);
+      const num = bm ? Number(bm[1]) : idx + 1;
+      const cleanTitle = bm ? bm[2].trim() : header;
+      return {
+        id: `asd_b${num}`,
+        num,
+        module: getAsdModule(num),
+        badge: `Билет ${num}`,
+        title: `Билет ${num}. ${cleanTitle}`,
+        bodyMd
+      };
+    });
+  }
+
   const out = {
     id: "asd",
     mode: "tickets",
     modules,
     items,
+    summary,
     problems,
     fixes: []
   };
 
   fs.writeFileSync(path.join(DATA_DIR, "asd.json"), JSON.stringify(out, null, 2), "utf8");
-  console.log(`Built data/asd.json: ${out.items.length} tickets, ${problems.length} problems`);
+  console.log(`Built data/asd.json: ${out.items.length} tickets, ${summary.length} summaries, ${problems.length} problems`);
 }
 
 function buildPlaceholders() {
