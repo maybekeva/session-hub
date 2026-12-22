@@ -754,3 +754,121 @@ details.proof-spoiler .proof-inner { padding: 10px 15px; }
   margin: 4px 0 4px;
   padding-left: 20px;
 }
+
+/* ===== Self-Check Q&A Tab ===== */
+.check-banner-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.check-random-box {
+  margin-bottom: 14px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--card);
+  border: 2px solid var(--accent);
+  box-shadow: var(--shadow);
+}
+.check-random-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.check-random-q {
+  font-size: 15.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  margin-bottom: 10px;
+}
+.check-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.qa-item {
+  padding: 11px 13px;
+  border-radius: 11px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  transition: border-color 0.15s, background 0.15s;
+}
+.qa-item.qa-done {
+  border-color: rgba(22, 163, 74, 0.45);
+  background: rgba(22, 163, 74, 0.06);
+}
+.qa-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.qa-q {
+  display: flex;
+  gap: 7px;
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.48;
+  color: var(--text);
+}
+.qa-num {
+  color: var(--accent);
+  font-weight: 800;
+  flex-shrink: 0;
+}
+.qa-done-btn {
+  flex-shrink: 0;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.qa-done-btn:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+.qa-done-btn.active {
+  background: rgba(22, 163, 74, 0.16);
+  border-color: rgba(22, 163, 74, 0.55);
+  color: var(--green);
+}
+.qa-spoiler {
+  margin-top: 8px;
+}
+.qa-spoiler summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+  user-select: none;
+  list-style: none;
+}
+.qa-spoiler summary::-webkit-details-marker {
+  display: none;
+}
+.qa-answer {
+  margin-top: 7px;
+  padding: 9px 12px;
+  border-radius: 9px;
+  background: var(--card);
+  border-left: 3px solid var(--accent);
+  font-size: 13.8px;
+  line-height: 1.52;
+  color: var(--text);
+}
+.qa-answer-open {
+  margin-top: 8px;
+}
+.badge-ok {
+  background: rgba(22, 163, 74, 0.16);
+  color: var(--green);
+}

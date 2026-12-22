@@ -45,6 +45,7 @@
   let currentView = { page: "home", subjectId: null, tab: "ref" };
   let uiFilters = { search: "", module: "all", type: "all", status: "all", starredOnly: false, collapsed: false, hideProofs: false, hideCode: false };
   let summaryFilters = { search: "", module: "all", hidePoints: false };
+  let checkFilters = { search: "", module: "all", ticket: "all", showAllAnswers: false, doneMap: {}, randomItem: null };
   let probFilters = { search: "", hideSolutions: false, hideCode: false };
   let fcState = { deck: [], idx: 0, revealed: false, hintShown: false, module: "all", type: "all", filter: "all", smartOrder: true };
   let quizState = { active: false, finished: false, paused: false, items: [], seconds: 600, timer: null, title: "", preset: "std", hideProofs: false, hideCode: false };
@@ -387,7 +388,7 @@
     }
     const [subId, tab] = raw.split("/");
     if (loadedSubjects[subId] && (loadedSubjects[subId].items || []).length > 0) {
-      const validTabs = ["ref", "summary", "problems", "cards", "quiz", "stats", "fixes"];
+      const validTabs = ["ref", "summary", "check", "problems", "cards", "quiz", "stats", "fixes"];
       currentView = { page: "subject", subjectId: subId, tab: validTabs.includes(tab) ? tab : "ref" };
       document.getElementById("navHomeBtn").style.display = "";
       const sub = subjectsCatalog.find(s => s.id === subId);
@@ -534,6 +535,7 @@
               ${isReady ? `
                 <button class="btn btn-primary" style="flex:1;" data-open-sub="${sub.id}" data-tab="ref">📚 Учить</button>
                 ${(data.summary && data.summary.length) ? `<button class="btn" data-open-sub="${sub.id}" data-tab="summary" title="Краткий план ответа по каждому билету (${data.summary.length})">📋 Саммери</button>` : ""}
+                ${(data.questions && data.questions.length) ? `<button class="btn" data-open-sub="${sub.id}" data-tab="check" title="Проверочные вопросы по каждому билету">🎯 Проверка</button>` : ""}
                 ${(data.problems && data.problems.length) ? `<button class="btn" data-open-sub="${sub.id}" data-tab="problems" title="Экзаменационные задачи (${data.problems.length})">🧩 Задачи</button>` : ""}
                 <button class="btn" data-open-sub="${sub.id}" data-tab="cards" title="Умные карточки">🃏</button>
                 <button class="btn" data-open-sub="${sub.id}" data-tab="quiz" title="Пробный билет">⏱️</button>
@@ -649,12 +651,14 @@
     const pct = st.total ? Math.round((st.green / st.total) * 100) : 0;
     const hasFixes = Array.isArray(data.fixes) && data.fixes.length > 0;
     const hasSummary = Array.isArray(data.summary) && data.summary.length > 0;
+    const hasCheck = Array.isArray(data.questions) && data.questions.length > 0;
     const hasProblems = Array.isArray(data.problems) && data.problems.length > 0;
     const dLeft = daysUntil(sub.examDate);
 
     let tabBody = "";
     if (currentView.tab === "ref") tabBody = buildRefTabHtml(sub, data);
     else if (currentView.tab === "summary" && hasSummary) tabBody = buildSummaryTabHtml(sub, data);
+    else if (currentView.tab === "check" && hasCheck) tabBody = buildCheckTabHtml(sub, data);
     else if (currentView.tab === "problems" && hasProblems) tabBody = buildProblemsTabHtml(sub, data);
     else if (currentView.tab === "cards") tabBody = buildCardsTabHtml(sub, data);
     else if (currentView.tab === "quiz") tabBody = buildQuizTabHtml(sub, data);
@@ -682,6 +686,7 @@
       <nav class="nav-tabs">
         <button class="tab-btn ${currentView.tab==='ref'?'active':''}" data-sub-tab="ref">📚 Справочник (${st.total})</button>
         ${hasSummary ? `<button class="tab-btn ${currentView.tab==='summary'?'active':''}" data-sub-tab="summary">📋 Саммери (${data.summary.length})</button>` : ""}
+        ${hasCheck ? `<button class="tab-btn ${currentView.tab==='check'?'active':''}" data-sub-tab="check">🎯 Проверка (${data.questions.reduce((acc, g) => acc + (g.qa ? g.qa.length : 0), 0)})</button>` : ""}
         ${hasProblems ? `<button class="tab-btn ${currentView.tab==='problems'?'active':''}" data-sub-tab="problems">🧩 Задачи (${data.problems.length})</button>` : ""}
         <button class="tab-btn ${currentView.tab==='cards'?'active':''}" data-sub-tab="cards">🃏 Карточки</button>
         <button class="tab-btn ${currentView.tab==='quiz'?'active':''}" data-sub-tab="quiz">⏱️ Симулятор билета</button>
@@ -1160,6 +1165,7 @@
               <h3 class="card-title">${escapeHtml(s.title)}</h3>
             </div>
             <div class="summary-head-actions" onclick="event.stopPropagation()">
+              ${(data.questions && data.questions.length) ? `<button type="button" class="btn btn-sm btn-ghost btn-jump-ticket" data-jump-check="${s.id}" title="Проверить себя вопросами по этому билету">🎯 Вопросы</button>` : ""}
               <button type="button" class="btn btn-sm btn-ghost btn-jump-ticket" data-jump-ticket="${s.id}" title="Открыть подробный разбор билета со схемами и кодом">📖 Полный билет</button>
               ${renderRatingButtons(sub.id, s.id)}
             </div>
@@ -1192,6 +1198,151 @@
         </label>
       </div>
       <div class="item-list summary-list">${cardsHtml}</div>
+    `;
+  }
+
+  // --- TAB: CHECK / SELF-TEST Q&A ---
+  function renderInlineMd(md) {
+    return renderMdInlineOrBlock(md).replace(/^<div class="md-content"><p>|<\/p><\/div>$/g, "");
+  }
+
+  function pickRandomCheckQuestion(data) {
+    const pool = [];
+    (data.questions || []).forEach(g => {
+      if (checkFilters.module !== "all" && String(g.module) !== String(checkFilters.module)) return;
+      if (checkFilters.ticket !== "all" && g.id !== checkFilters.ticket) return;
+      (g.qa || []).forEach((item, idx) => {
+        pool.push({ ticketId: g.id, badge: g.badge, title: g.title, idx, q: item.q, a: item.a });
+      });
+    });
+    if (!pool.length) return null;
+    if (pool.length === 1) return pool[0];
+    const prev = checkFilters.randomItem;
+    let picked = pool[Math.floor(Math.random() * pool.length)];
+    for (let tries = 0; tries < 6 && prev && picked.ticketId === prev.ticketId && picked.idx === prev.idx; tries++) {
+      picked = pool[Math.floor(Math.random() * pool.length)];
+    }
+    return picked;
+  }
+
+  function buildCheckTabHtml(sub, data) {
+    const groups = data.questions || [];
+    const q = checkFilters.search.trim().toLowerCase();
+    const filtered = groups.filter(g => {
+      if (checkFilters.module !== "all" && String(g.module) !== String(checkFilters.module)) return false;
+      if (checkFilters.ticket !== "all" && g.id !== checkFilters.ticket) return false;
+      if (!q) return true;
+      const hay = `${g.title} ${(g.qa || []).map(x => x.q + " " + x.a).join(" ")}`.toLowerCase();
+      return hay.includes(q);
+    });
+
+    const totalAllQ = groups.reduce((acc, g) => acc + (g.qa || []).length, 0);
+    const doneAllQ = groups.reduce((acc, g) => acc + (g.qa || []).filter((_, i) => checkFilters.doneMap[`${g.id}:${i}`]).length, 0);
+
+    const rnd = checkFilters.randomItem;
+    const rndHtml = rnd ? `
+      <div class="check-random-box">
+        <div class="check-random-head">
+          <div>
+            <span class="badge badge-warn">🎲 Случайный доп. вопрос</span>
+            <span class="badge badge-ticket">${escapeHtml(rnd.badge)}</span>
+            <span class="muted-xs">${escapeHtml(rnd.title.replace(/^Билет\s+\d+\.\s*/, ""))}</span>
+          </div>
+          <div class="btn-row">
+            <button type="button" class="btn btn-sm btn-primary" id="nextRandomQBtn">🎲 Ещё вопрос</button>
+            <button type="button" class="btn btn-sm btn-ghost" id="closeRandomQBtn">✕</button>
+          </div>
+        </div>
+        <div class="check-random-q">${renderInlineMd(rnd.q)}</div>
+        <details class="qa-spoiler">
+          <summary>💡 Показать ответ</summary>
+          <div class="qa-answer">${renderInlineMd(rnd.a)}</div>
+        </details>
+      </div>
+    ` : "";
+
+    const cardsHtml = filtered.length ? filtered.map(g => {
+      const lvl = getLevel(sub.id, g.id);
+      const modObj = (data.modules || []).find(m => m.id === g.module);
+      const qaList = g.qa || [];
+      const doneCnt = qaList.filter((_, i) => checkFilters.doneMap[`${g.id}:${i}`]).length;
+      const allDone = qaList.length > 0 && doneCnt === qaList.length;
+
+      const itemsHtml = qaList.map((item, idx) => {
+        const key = `${g.id}:${idx}`;
+        const isDone = !!checkFilters.doneMap[key];
+        return `
+          <div class="qa-item ${isDone ? "qa-done" : ""}">
+            <div class="qa-top">
+              <div class="qa-q">
+                <span class="qa-num">${idx + 1}.</span>
+                <span>${renderInlineMd(item.q)}</span>
+              </div>
+              <button type="button" class="qa-done-btn ${isDone ? "active" : ""}" data-qa-done="${key}" title="Отметить, что уверенно ответил">
+                ${isDone ? "✓ Знаю" : "○ Ответил"}
+              </button>
+            </div>
+            ${checkFilters.showAllAnswers ? `
+              <div class="qa-answer qa-answer-open"><strong>Ответ:</strong> ${renderInlineMd(item.a)}</div>
+            ` : `
+              <details class="qa-spoiler">
+                <summary>💡 Показать ответ</summary>
+                <div class="qa-answer">${renderInlineMd(item.a)}</div>
+              </details>
+            `}
+          </div>
+        `;
+      }).join("");
+
+      return `
+        <article class="card check-card" data-level="${lvl}">
+          <div class="card-head" data-toggle-body="chk-${g.id}">
+            <div class="card-title-wrap">
+              <div class="card-meta">
+                <span class="badge badge-ticket">${escapeHtml(g.badge)}</span>
+                ${modObj ? `<span class="badge badge-page">${escapeHtml(modObj.short || modObj.name)}</span>` : ""}
+                <span class="badge ${allDone ? "badge-ok" : "badge-page"}">✓ ${doneCnt}/${qaList.length}</span>
+              </div>
+              <h3 class="card-title">${escapeHtml(g.title)}</h3>
+            </div>
+            <div class="summary-head-actions" onclick="event.stopPropagation()">
+              <button type="button" class="btn btn-sm btn-ghost btn-jump-ticket" data-jump-ticket="${g.id}" title="Открыть полный билет">📖 Билет</button>
+              ${renderRatingButtons(sub.id, g.id)}
+            </div>
+          </div>
+          <div class="card-body check-card-body" id="body-chk-${g.id}">
+            ${itemsHtml}
+          </div>
+        </article>
+      `;
+    }).join("") : `<div class="card" style="text-align:center;color:var(--muted);">Вопросов по такому фильтру нет.</div>`;
+
+    return `
+      <div class="summary-banner check-banner">
+        <div class="check-banner-row">
+          <div>
+            <h3 style="margin:0 0 4px;">🎯 Проверка готовности к устному экзамену (${doneAllQ}/${totalAllQ} отмечено)</h3>
+            <p class="muted-sm" style="margin:0;">Типичные доп. вопросы преподавателя на понимание и ловушки по каждому билету. Отвечай вслух, затем раскрывай ответ!</p>
+          </div>
+          <button type="button" class="btn btn-primary" id="startRandomQBtn">🎲 Случайный вопрос</button>
+        </div>
+      </div>
+      ${rndHtml}
+      <div class="controls">
+        <input type="text" class="text-input search-input" id="checkSearch" value="${escapeHtml(checkFilters.search)}" placeholder="Поиск по вопросам и ответам...">
+        <select class="filter-select" id="checkModule">
+          <option value="all">Все темы</option>
+          ${(data.modules || []).map(m => `<option value="${m.id}" ${String(checkFilters.module)===String(m.id)?'selected':''}>${escapeHtml(m.name)}</option>`).join("")}
+        </select>
+        <select class="filter-select" id="checkTicket">
+          <option value="all">Все билеты (1–20)</option>
+          ${groups.map(g => `<option value="${g.id}" ${checkFilters.ticket===g.id?'selected':''}>${escapeHtml(g.title)}</option>`).join("")}
+        </select>
+        <label class="toggle-chip">
+          <input type="checkbox" id="checkShowAllCb" ${checkFilters.showAllAnswers ? "checked" : ""}> 👁 Показать все ответы
+        </label>
+      </div>
+      <div class="item-list">${cardsHtml}</div>
     `;
   }
 
@@ -1395,6 +1546,88 @@
       const hsp = document.getElementById("hideSummaryPointsCb");
       if (hsp) hsp.addEventListener("change", e => { summaryFilters.hidePoints = e.target.checked; render(); });
 
+      document.querySelectorAll("[data-toggle-body]").forEach(el => {
+        el.addEventListener("click", () => {
+          const body = document.getElementById("body-" + el.dataset.toggleBody);
+          if (body) body.classList.toggle("collapsed");
+        });
+      });
+      document.querySelectorAll("[data-jump-check]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const tid = btn.dataset.jumpCheck;
+          checkFilters.search = "";
+          checkFilters.module = "all";
+          checkFilters.ticket = tid;
+          checkFilters.randomItem = null;
+          currentView.tab = "check";
+          syncHash();
+          render();
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        });
+      });
+      document.querySelectorAll("[data-jump-ticket]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const tid = btn.dataset.jumpTicket;
+          uiFilters.search = "";
+          uiFilters.module = "all";
+          uiFilters.type = "all";
+          uiFilters.status = "all";
+          uiFilters.starredOnly = false;
+          uiFilters.collapsed = false;
+          currentView.tab = "ref";
+          syncHash();
+          render();
+          requestAnimationFrame(() => {
+            const bodyEl = document.getElementById("body-" + tid);
+            const cardEl = bodyEl ? bodyEl.closest(".card") : null;
+            if (cardEl) cardEl.scrollIntoView({ behavior: "smooth", block: "start" });
+          });
+        });
+      });
+      document.querySelectorAll("[data-rate-id]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          setLevel(sub.id, btn.dataset.rateId, Number(btn.dataset.rateLvl), true);
+          render();
+        });
+      });
+      document.querySelectorAll("[data-star-id]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          toggleStar(sub.id, btn.dataset.starId);
+          render();
+        });
+      });
+    } else if (currentView.tab === "check") {
+      const cInp = document.getElementById("checkSearch");
+      if (cInp) {
+        cInp.addEventListener("input", e => {
+          const pos = e.target.selectionStart;
+          checkFilters.search = e.target.value;
+          render();
+          const el = document.getElementById("checkSearch");
+          if (el) { el.focus(); el.setSelectionRange(pos, pos); }
+        });
+      }
+      const cMod = document.getElementById("checkModule");
+      if (cMod) cMod.addEventListener("change", e => { checkFilters.module = e.target.value; checkFilters.ticket = "all"; render(); });
+      const cTic = document.getElementById("checkTicket");
+      if (cTic) cTic.addEventListener("change", e => { checkFilters.ticket = e.target.value; render(); });
+      const cAll = document.getElementById("checkShowAllCb");
+      if (cAll) cAll.addEventListener("change", e => { checkFilters.showAllAnswers = e.target.checked; render(); });
+
+      const rndBtn = document.getElementById("startRandomQBtn");
+      if (rndBtn) rndBtn.addEventListener("click", () => { checkFilters.randomItem = pickRandomCheckQuestion(data); render(); });
+      const nextRnd = document.getElementById("nextRandomQBtn");
+      if (nextRnd) nextRnd.addEventListener("click", () => { checkFilters.randomItem = pickRandomCheckQuestion(data); render(); });
+      const closeRnd = document.getElementById("closeRandomQBtn");
+      if (closeRnd) closeRnd.addEventListener("click", () => { checkFilters.randomItem = null; render(); });
+
+      document.querySelectorAll("[data-qa-done]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const k = btn.dataset.qaDone;
+          checkFilters.doneMap[k] = !checkFilters.doneMap[k];
+          render();
+        });
+      });
       document.querySelectorAll("[data-toggle-body]").forEach(el => {
         el.addEventListener("click", () => {
           const body = document.getElementById("body-" + el.dataset.toggleBody);

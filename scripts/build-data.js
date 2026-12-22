@@ -325,18 +325,59 @@ function buildAsd() {
     });
   }
 
+  // Parse self-check Q&A questions from Аисд/questions_asd.md if present
+  const questionsPath = path.join(ROOT_DIR, "Аисд", "questions_asd.md");
+  let questions = [];
+  if (fs.existsSync(questionsPath)) {
+    const qRaw = fs.readFileSync(questionsPath, "utf8").replace(/\r\n/g, "\n");
+    const qSecs = qRaw.split(/\n(?=## Билет \d+\.)/g)
+      .filter(s => /^## Билет \d+\./.test(s.trim()));
+
+    questions = qSecs.map((sec, idx) => {
+      const lines = sec.trim().split("\n");
+      const header = lines[0].replace(/^##\s+/, "").trim();
+      const bm = header.match(/^Билет\s+(\d+)\.\s*(.+)$/i);
+      const num = bm ? Number(bm[1]) : idx + 1;
+      const cleanTitle = bm ? bm[2].trim() : header;
+
+      const qa = [];
+      let curQ = null;
+      for (const rawLine of lines.slice(1)) {
+        const line = rawLine.trim();
+        const mq = line.match(/^-\s*\*\*Q:\*\*\s*(.+)$/);
+        const ma = line.match(/^-\s*\*\*A:\*\*\s*(.+)$/);
+        if (mq) {
+          curQ = { q: mq[1].trim(), a: "" };
+          qa.push(curQ);
+        } else if (ma && curQ) {
+          curQ.a = ma[1].trim();
+        }
+      }
+      return {
+        id: `asd_b${num}`,
+        num,
+        module: getAsdModule(num),
+        badge: `Билет ${num}`,
+        title: `Билет ${num}. ${cleanTitle}`,
+        qa
+      };
+    });
+  }
+
   const out = {
     id: "asd",
     mode: "tickets",
     modules,
     items,
     summary,
+    questions,
     problems,
     fixes: []
   };
 
   fs.writeFileSync(path.join(DATA_DIR, "asd.json"), JSON.stringify(out, null, 2), "utf8");
-  console.log(`Built data/asd.json: ${out.items.length} tickets, ${summary.length} summaries, ${problems.length} problems`);
+  const totalQa = questions.reduce((acc, g) => acc + g.qa.length, 0);
+  console.log(`Built data/asd.json: ${out.items.length} tickets, ${summary.length} summaries, ${totalQa} check Q&As, ${problems.length} problems`);
 }
 
 function buildPlaceholders() {
