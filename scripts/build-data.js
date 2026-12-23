@@ -142,6 +142,10 @@ function parseMdFolderToJson(folderPath, subjectId, modulesList, moduleMapper) {
 }
 
 function buildMatan() {
+  if (fs.existsSync(path.join(ROOT_DIR, "Матанализ", "bilety_matan.md"))) {
+    console.log("Matan: use `node scripts/build-matan32.js` (32 compact tickets); skipping legacy build");
+    return;
+  }
   const matanDir = path.join(ROOT_DIR, "Билеты_матанализ");
   const modules = [
     { id: 1, name: "1. Действительные числа, множества и функции (Б. 1–2)", short: "Числа и функции" },

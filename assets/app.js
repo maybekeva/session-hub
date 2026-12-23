@@ -1,4 +1,4 @@
-(function () {
+﻿(function () {
   const STATE_KEY = "session_hub_state_v1";
   const SYNC_KEY = "session_hub_sync_v1";
   const THEME_KEY = "session_hub_theme_v1";
@@ -1335,7 +1335,7 @@
           ${(data.modules || []).map(m => `<option value="${m.id}" ${String(checkFilters.module)===String(m.id)?'selected':''}>${escapeHtml(m.name)}</option>`).join("")}
         </select>
         <select class="filter-select" id="checkTicket">
-          <option value="all">Все билеты (1–20)</option>
+          <option value="all">Все билеты</option>
           ${groups.map(g => `<option value="${g.id}" ${checkFilters.ticket===g.id?'selected':''}>${escapeHtml(g.title)}</option>`).join("")}
         </select>
         <label class="toggle-chip">
