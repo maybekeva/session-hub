@@ -11,6 +11,12 @@
     ticket: { text: "Билет", cls: "badge-ticket" }
   };
 
+  const PROB_META = {
+    high:   { label: "🔥 Высокая вер.", cls: "badge-warn" },
+    medium: { label: "⚡ Средняя вер.", cls: "badge-props" },
+    low:    { label: "🧊 Реже", cls: "badge-page" }
+  };
+
   const LEVEL_META = {
     0: { label: "Не оценено", colorCls: "", badge: "⚪ Не начато" },
     1: { label: "1 — Совсем не знаю", colorCls: "r-red", badge: "🔴 1/5 (Не знаю)" },
@@ -43,11 +49,11 @@
 
   // UI view state
   let currentView = { page: "home", subjectId: null, tab: "ref" };
-  let uiFilters = { search: "", module: "all", type: "all", status: "all", starredOnly: false, collapsed: false, hideProofs: false, hideCode: false };
+  let uiFilters = { search: "", module: "all", type: "all", prob: "all", status: "all", starredOnly: false, collapsed: false, hideProofs: false, hideCode: false };
   let summaryFilters = { search: "", module: "all", hidePoints: false };
   let checkFilters = { search: "", module: "all", ticket: "all", showAllAnswers: false, doneMap: {}, randomItem: null };
   let probFilters = { search: "", hideSolutions: false, hideCode: false };
-  let fcState = { deck: [], idx: 0, revealed: false, hintShown: false, module: "all", type: "all", filter: "all", smartOrder: true };
+  let fcState = { deck: [], idx: 0, revealed: false, hintShown: false, module: "all", type: "all", prob: "all", filter: "all", smartOrder: true };
   let quizState = { active: false, finished: false, paused: false, items: [], seconds: 600, timer: null, title: "", preset: "std", hideProofs: false, hideCode: false };
   let editingSubjectId = null;
 
@@ -413,9 +419,9 @@
     clearInterval(quizState.timer);
     quizState.active = false;
     currentView = { page: "subject", subjectId, tab };
-    uiFilters = { search: "", module: "all", type: "all", status: "all", starredOnly: false, collapsed: false, hideProofs: false, hideCode: false };
+    uiFilters = { search: "", module: "all", type: "all", prob: "all", status: "all", starredOnly: false, collapsed: false, hideProofs: false, hideCode: false };
     probFilters = { search: "", hideSolutions: false, hideCode: false };
-    fcState = { deck: [], idx: 0, revealed: false, hintShown: false, module: "all", type: "all", filter: "all", smartOrder: true };
+    fcState = { deck: [], idx: 0, revealed: false, hintShown: false, module: "all", type: "all", prob: "all", filter: "all", smartOrder: true };
     document.getElementById("navHomeBtn").style.display = "";
     document.getElementById("topbarSubtitle").textContent = getSubjectEffective(sub).name;
     syncHash();
@@ -729,6 +735,7 @@
     return data.items.filter(it => {
       if (uiFilters.module !== "all" && String(it.module) !== uiFilters.module) return false;
       if (uiFilters.type !== "all" && it.type !== uiFilters.type) return false;
+      if (uiFilters.prob && uiFilters.prob !== "all" && it.examProb !== uiFilters.prob) return false;
       if (uiFilters.starredOnly && !isStarred(sub.id, it.id)) return false;
       const lvl = getLevel(sub.id, it.id);
       if (!matchesStatusFilter(lvl, uiFilters.status)) return false;
@@ -744,11 +751,18 @@
     const typesPresent = [...new Set(data.items.map(x => x.type))];
     const hasProofs = data.items.some(x => x.hasProofs || !!x.proofHtml);
     const hasCode = data.items.some(x => x.hasCode);
+    const hasProb = data.items.some(x => !!x.examProb);
+    const probCounts = hasProb ? {
+      high: data.items.filter(x => x.examProb === "high").length,
+      medium: data.items.filter(x => x.examProb === "medium").length,
+      low: data.items.filter(x => x.examProb === "low").length
+    } : null;
     const filtered = getFilteredItems(sub, data);
 
     const cardsHtml = filtered.length ? filtered.map(it => {
       const lvl = getLevel(sub.id, it.id);
       const tl = TYPE_LABELS[it.type] || { text: it.type, cls: "badge-page" };
+      const pm = it.examProb ? PROB_META[it.examProb] : null;
       const modObj = (data.modules || []).find(m => m.id === it.module);
       const userNote = getNote(sub.id, it.id);
 
@@ -760,6 +774,7 @@
                 <span class="badge ${tl.cls}">${tl.text}</span>
                 ${it.badge ? `<span class="badge badge-page">${escapeHtml(it.badge)}</span>` : ""}
                 ${modObj ? `<span class="badge badge-page">${escapeHtml(modObj.short || modObj.name)}</span>` : ""}
+                ${pm ? `<span class="badge ${pm.cls}" title="${escapeHtml(it.examProbWhy || "")}">${pm.label}</span>` : ""}
                 ${it.examNote ? `<span class="badge badge-warn">Важно!</span>` : ""}
               </div>
               <h3 class="card-title">${escapeHtml(it.title)}</h3>
@@ -767,6 +782,7 @@
             ${renderRatingButtons(sub.id, it.id)}
           </div>
           <div class="card-body ${uiFilters.collapsed ? 'collapsed' : ''}" id="body-${it.id}">
+            ${it.examProbWhy ? `<div class="note-box" style="margin-bottom:12px;"><strong>🎯 Вероятность на экзамене:</strong> ${escapeHtml(it.examProbWhy)}</div>` : ""}
             ${renderItemAnswer(it, { hideProofs: uiFilters.hideProofs, hideCode: uiFilters.hideCode })}
             ${it.examNote ? `<div class="note-box">${it.examNote}</div>` : ""}
             ${it.criteria && it.criteria.length ? `
@@ -794,6 +810,14 @@
           <select class="filter-select" id="refType">
             <option value="all">Все типы</option>
             ${typesPresent.map(t => `<option value="${t}" ${uiFilters.type===t?'selected':''}>${(TYPE_LABELS[t]||{}).text || t}</option>`).join("")}
+          </select>
+        ` : ""}
+        ${hasProb ? `
+          <select class="filter-select" id="refProb">
+            <option value="all" ${uiFilters.prob==='all'?'selected':''}>Вероятность: все</option>
+            <option value="high" ${uiFilters.prob==='high'?'selected':''}>🔥 Высокая (${probCounts.high})</option>
+            <option value="medium" ${uiFilters.prob==='medium'?'selected':''}>⚡ Средняя (${probCounts.medium})</option>
+            <option value="low" ${uiFilters.prob==='low'?'selected':''}>🧊 Реже (${probCounts.low})</option>
           </select>
         ` : ""}
         <select class="filter-select" id="refStatus">
@@ -842,6 +866,7 @@
     let list = data.items.filter(it => {
       if (fcState.module !== "all" && String(it.module) !== fcState.module) return false;
       if (fcState.type !== "all" && it.type !== fcState.type) return false;
+      if (fcState.prob && fcState.prob !== "all" && it.examProb !== fcState.prob) return false;
       const lvl = getLevel(sub.id, it.id);
       if (fcState.filter === "weak" && lvl >= 4) return false;
       if (fcState.filter === "red" && lvl !== 1 && lvl !== 2) return false;
@@ -866,6 +891,7 @@
   function buildCardsTabHtml(sub, data) {
     if (!fcState.deck.length) rebuildDeck(sub, data, false);
     const typesPresent = [...new Set(data.items.map(x => x.type))];
+    const hasProb = data.items.some(x => !!x.examProb);
     const it = fcState.deck[fcState.idx];
 
     let stageHtml = "";
@@ -884,6 +910,7 @@
             <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
               <span class="badge ${tl.cls}">${tl.text}</span>
               ${it.badge ? `<span class="badge badge-page">${escapeHtml(it.badge)}</span>` : ""}
+              ${it.examProb && PROB_META[it.examProb] ? `<span class="badge ${PROB_META[it.examProb].cls}" title="${escapeHtml(it.examProbWhy || "")}">${PROB_META[it.examProb].label}</span>` : ""}
               <button type="button" class="star-btn ${starred?'starred':''}" id="fcStarBtn" title="В избранное">${starred ? "★" : "☆"}</button>
             </div>
             <span class="muted-xs" style="margin:0;font-weight:700;">${LEVEL_META[lvl].badge}</span>
@@ -942,6 +969,14 @@
                 ${typesPresent.map(t => `<option value="${t}" ${fcState.type===t?'selected':''}>${(TYPE_LABELS[t]||{}).text || t}</option>`).join("")}
               </select>
             ` : ""}
+            ${hasProb ? `
+              <select class="filter-select" id="fcProb">
+                <option value="all" ${fcState.prob==='all'?'selected':''}>Вероятность: все</option>
+                <option value="high" ${fcState.prob==='high'?'selected':''}>🔥 Высокая</option>
+                <option value="medium" ${fcState.prob==='medium'?'selected':''}>⚡ Средняя</option>
+                <option value="low" ${fcState.prob==='low'?'selected':''}>🧊 Реже</option>
+              </select>
+            ` : ""}
             <select class="filter-select" id="fcFilter">
               <option value="all" ${fcState.filter==='all'?'selected':''}>Все карточки</option>
               <option value="weak" ${fcState.filter==='weak'?'selected':''}>Невыученные (&lt; 4)</option>
@@ -966,12 +1001,16 @@
   // --- TAB: QUIZ SIMULATOR ---
   function getPresetsForSubject(data) {
     if (data.mode === "tickets") {
-      return [
+      const list = [
         { id: "t1", label: "Экзаменационный билет (1 билет) — 20 мин", minutes: 20 },
         { id: "t2", label: "Двойной билет (2 билета) — 30 мин", minutes: 30 },
-        { id: "t3", label: "Блиц-обзор (3 билета, док-ва и код свёрнуты) — 15 мин", minutes: 15 },
+        { id: "t3", label: "Полный билет (3 вопроса, док-ва свёрнуты) — 25 мин", minutes: 25 },
         { id: "weak", label: "Слабые билеты (оценка < 4, 2 шт.) — 25 мин", minutes: 25 }
       ];
+      if ((data.items || []).some(x => x.examProb === "high")) {
+        list.unshift({ id: "hot3", label: "🔥 Реальный билет: 3 вопроса высокой вероятности — 30 мин", minutes: 30 });
+      }
+      return list;
     }
     return [
       { id: "std", label: "Опрос (2 определения + 2 теоремы/св-ва) — 10 мин", minutes: 10 },
@@ -1498,6 +1537,8 @@
       document.getElementById("refModule").addEventListener("change", e => { uiFilters.module = e.target.value; render(); });
       const rt = document.getElementById("refType");
       if (rt) rt.addEventListener("change", e => { uiFilters.type = e.target.value; render(); });
+      const rp = document.getElementById("refProb");
+      if (rp) rp.addEventListener("change", e => { uiFilters.prob = e.target.value; render(); });
       document.getElementById("refStatus").addEventListener("change", e => { uiFilters.status = e.target.value; render(); });
       document.getElementById("starredOnlyCb").addEventListener("change", e => { uiFilters.starredOnly = e.target.checked; render(); });
       const hp = document.getElementById("hideProofsCb");
@@ -1571,6 +1612,7 @@
           uiFilters.search = "";
           uiFilters.module = "all";
           uiFilters.type = "all";
+          uiFilters.prob = "all";
           uiFilters.status = "all";
           uiFilters.starredOnly = false;
           uiFilters.collapsed = false;
@@ -1640,6 +1682,7 @@
           uiFilters.search = "";
           uiFilters.module = "all";
           uiFilters.type = "all";
+          uiFilters.prob = "all";
           uiFilters.status = "all";
           uiFilters.starredOnly = false;
           uiFilters.collapsed = false;
@@ -1709,6 +1752,8 @@
       document.getElementById("fcModule").addEventListener("change", e => { fcState.module = e.target.value; fcState.idx = 0; fcState.revealed = false; fcState.hintShown = false; rebuildDeck(sub, data, false); render(); });
       const ft = document.getElementById("fcType");
       if (ft) ft.addEventListener("change", e => { fcState.type = e.target.value; fcState.idx = 0; fcState.revealed = false; fcState.hintShown = false; rebuildDeck(sub, data, false); render(); });
+      const fp = document.getElementById("fcProb");
+      if (fp) fp.addEventListener("change", e => { fcState.prob = e.target.value; fcState.idx = 0; fcState.revealed = false; fcState.hintShown = false; rebuildDeck(sub, data, false); render(); });
       document.getElementById("fcFilter").addEventListener("change", e => { fcState.filter = e.target.value; fcState.idx = 0; fcState.revealed = false; fcState.hintShown = false; rebuildDeck(sub, data, false); render(); });
       document.getElementById("fcSmartCb").addEventListener("change", e => { fcState.smartOrder = e.target.checked; fcState.idx = 0; fcState.revealed = false; fcState.hintShown = false; rebuildDeck(sub, data, false); render(); });
       document.getElementById("fcShuffleBtn").addEventListener("click", () => { fcState.idx = 0; fcState.revealed = false; fcState.hintShown = false; rebuildDeck(sub, data, true); render(); });
@@ -1800,7 +1845,11 @@
     let picked = [];
     let hideProofs = false, hideCode = false;
     if (data.mode === "tickets") {
-      if (presetId === "t1") picked = sample(pool, 1);
+      if (presetId === "hot3") {
+        const hot = pool.filter(it => it.examProb === "high");
+        picked = sample(hot.length ? hot : pool, Math.min(3, (hot.length || pool.length)));
+        hideProofs = true;
+      } else if (presetId === "t1") picked = sample(pool, 1);
       else if (presetId === "t2") picked = sample(pool, 2);
       else if (presetId === "t3") { picked = sample(pool, 3); hideProofs = true; hideCode = true; }
       else if (presetId === "weak") {
